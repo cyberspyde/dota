@@ -398,5 +398,8 @@ pub fn edition(ui: &mut egui::Ui, theme: &Theme, cfg: &mut Config) {
         hint(ui, theme, "Teammates on your LAN enter your IP address with port 4747. Share only the team key for this room.");
     }
     toggle(ui, theme, &mut cfg.experimental, "Experimental coaching cues");
-    let _ = ui.button("Open offline simulator").clicked() && crate::updater::open_simulator();
+    ui.horizontal_wrapped(|ui| {
+        let _ = ui.button("Open offline simulator").clicked() && crate::updater::open_simulator(false);
+        let _ = ui.button("Open comeback drill").clicked() && crate::updater::open_simulator(true);
+    });
 }

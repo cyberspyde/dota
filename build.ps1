@@ -11,7 +11,15 @@ $profile = if ($Debug) { "debug" } else { "release" }
 $flags = @(if (!$Debug) { "--release" })
 cargo build -p agent --bin cyberspyde-agent --locked @flags
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
-New-Item -ItemType Directory -Force dist | Out-Null
-Copy-Item "target\$profile\cyberspyde-agent.exe" "dist\cyberspyde-agent.exe" -Force
+if (!(Test-Path 'scripts\kokoro\model\onnx\model_quantized.onnx') -or !(Test-Path 'scripts\kokoro\node_modules\kokoro-js')) {
+    & .\scripts\kokoro\setup.ps1
+}
+$nodePath = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
+$signature = Get-AuthenticodeSignature -LiteralPath $nodePath
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'OpenJS Foundation|Node.js Foundation') {
+    throw 'Packaging requires the signed Windows x64 Node.js runtime.'
+}
+python .\scripts\package_windows.py "target\$profile\cyberspyde-agent.exe" "dist\cyberspyde-agent.exe" $nodePath
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
 (Get-Content Cargo.toml | Select-String '^version = "(.+)"').Matches[0].Groups[1].Value |
     Set-Content -Encoding ascii dist\version.txt

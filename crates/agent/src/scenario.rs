@@ -1,8 +1,8 @@
 use std::{collections::HashSet, time::{Duration, Instant}};
-use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Color32, Rect, Sense, Stroke, Vec2};
 use protocol::{CalloutKind, CoachingRole, EnemyWard, PlayerState, ServerMsg, hero_display};
 
-use crate::{demo, team::{Mate, Team, MAP_HALF}};
+use crate::{comeback::{Drill, FRAMES}, demo, map, team::{Mate, Team}};
 
 pub const ROLES: &[(CoachingRole, &str)] = &[
     (CoachingRole::Neutral, "Neutral"), (CoachingRole::Carry, "Carry"),
@@ -12,29 +12,31 @@ pub const ROLES: &[(CoachingRole, &str)] = &[
 
 const STAGES: &[&str] = &[
     "Carry on camera", "Two allies on camera", "Pan away", "Off-screen help",
-    "Ward sighting", "BKB observed", "Observation expired / camera uncertain", "Post-game review",
+    "Ward sighting", "Enemy visible · BKB observed", "Enemy left vision", "Post-game review",
 ];
 const CARRY: (f32, f32) = (-4900.0, 4800.0);
 const MID: (f32, f32) = (0.0, 0.0);
 const WARD: (f32, f32) = (-4400.0, 4000.0);
+const ENEMY_HERO: &str = "faceless_void";
+const ENEMY_POSITION: (f32, f32) = (2500.0, -2500.0);
 
 pub struct Scenario {
     stage: usize,
     since: Instant,
     playing: bool,
+    radar_preview: bool,
+    drill: Option<Drill>,
     entered: bool,
     center: (f32, f32),
     last_frame: Option<Instant>,
     actors: Vec<(u32, PlayerState)>,
-    terrain: Option<egui::TextureHandle>,
 }
 
 impl Default for Scenario {
     fn default() -> Self {
         Self {
-            stage: 0, since: Instant::now(), playing: false, entered: true, center: CARRY,
+            stage: 0, since: Instant::now(), playing: false, radar_preview: false, drill: None, entered: true, center: CARRY,
             last_frame: None,
-            terrain: None,
             actors: vec![
                 (1001, demo::hero("juggernaut", 13, CARRY.0, CARRY.1, &["phase_boots", "bfury"])),
                 (1002, demo::hero("lich", 9, CARRY.0 + 900.0, CARRY.1 - 600.0, &["glimmer_cape", "ward_observer"])),
@@ -46,42 +48,64 @@ impl Default for Scenario {
 }
 
 impl Scenario {
+    pub fn comeback() -> Self {
+        Self { drill: Some(Drill::default()), ..Self::default() }
+    }
+
+    pub fn is_comeback(&self) -> bool {
+        self.drill.is_some()
+    }
+
+    pub fn coach_voice(&mut self) -> Option<&'static str> {
+        self.drill.as_mut()?.speak_due(self.stage, self.since)
+    }
+
+    pub fn coach_voice_lines(&self) -> Vec<String> {
+        self.drill.as_ref().map_or_else(Vec::new, Drill::voice_lines)
+    }
+
+    fn stage_count(&self) -> usize {
+        if self.is_comeback() { FRAMES.len() } else { STAGES.len() }
+    }
+
     fn go(&mut self, stage: usize, now: Instant) {
         self.stage = stage;
         self.since = now;
         self.entered = true;
-        self.center = [CARRY, CARRY, MID, MID, MID, MID, MID, MID][stage];
+        if let Some(drill) = &mut self.drill {
+            drill.reset_voice();
+            self.center = FRAMES[stage].carry;
+        } else {
+            self.center = [CARRY, CARRY, MID, MID, MID, MID, MID, MID][stage];
+        }
     }
 
-    pub fn ui(&mut self, ctx: &egui::Context, role: &mut Option<CoachingRole>, compact: &mut String) {
+    pub fn ui(&mut self, ctx: &egui::Context, terrain: egui::TextureId, role: &mut Option<CoachingRole>, compact: &mut String) {
         let now = Instant::now();
-        if self.playing && now.duration_since(self.since) >= Duration::from_secs(5) {
-            let next = (self.stage + 1) % STAGES.len();
-            self.go(next, now);
-            if next == STAGES.len() - 1 { self.playing = false; }
+        if self.is_comeback() && ctx.input(|input| input.key_pressed(egui::Key::ArrowRight)) {
+            self.playing = false;
+            self.go((self.stage + 1) % self.stage_count(), now);
         }
-        let terrain = self.terrain.get_or_insert_with(|| {
-            let rgba = image::load_from_memory_with_format(
-                include_bytes!("../assets/scenario-terrain.png"),
-                image::ImageFormat::Png,
-            ).expect("embedded simulator terrain PNG").into_rgba8();
-            let size = [rgba.width() as usize, rgba.height() as usize];
-            ctx.load_texture("scenario_terrain", egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()), egui::TextureOptions::LINEAR)
-        }).id();
-
+        if self.playing && now.duration_since(self.since) >= Duration::from_secs(5) {
+            let next = (self.stage + 1) % self.stage_count();
+            self.go(next, now);
+            if next == self.stage_count() - 1 { self.playing = false; }
+        }
         let panel_width = (ctx.screen_rect().width() - 326.0).max(480.0);
         egui::SidePanel::left("scenario_map").resizable(false).exact_width(panel_width)
             .frame(egui::Frame::new().fill(Color32::from_rgb(20, 29, 32)).inner_margin(12))
             .show(ctx, |ui| {
+            // The map panel is dark even when the overlay uses a light theme.
+            ui.style_mut().visuals = egui::Visuals::dark();
             ui.horizontal(|ui| {
-                ui.heading("Team Link Simulator");
+                ui.heading(if self.is_comeback() { "Comeback Coach" } else { "Team Link Simulator" });
                 if ui.button(if self.playing { "Pause" } else { "Play" }).clicked() {
                     self.playing = !self.playing;
                     self.since = now;
                 }
                 if ui.button("Step").clicked() {
                     self.playing = false;
-                    self.go((self.stage + 1) % STAGES.len(), now);
+                    self.go((self.stage + 1) % self.stage_count(), now);
                 }
                 if ui.button("Restart").clicked() { self.go(0, now); }
             });
@@ -89,9 +113,16 @@ impl Scenario {
                 role_picker(ui, role, CoachingRole::HardSupport);
                 ui.selectable_value(compact, "detailed".into(), "Detailed");
                 ui.selectable_value(compact, "compact".into(), "Compact");
-                ui.label(STAGES[self.stage]);
+                ui.label(if self.is_comeback() { FRAMES[self.stage].title } else { STAGES[self.stage] });
             });
-            ui.label(egui::RichText::new("Click or drag the map to pan").color(Color32::from_rgb(165, 186, 190)).size(12.0));
+            if let Some(drill) = &self.drill {
+                drill.card(ui, self.stage, role.unwrap_or(CoachingRole::HardSupport));
+            }
+            ui.horizontal(|ui| {
+                let hint = if self.is_comeback() { "Drag to pan · Right arrow steps" } else { "Click or drag the map to pan" };
+                ui.label(egui::RichText::new(hint).color(Color32::from_rgb(165, 186, 190)).size(12.0));
+                ui.checkbox(&mut self.radar_preview, "Mini radar preview");
+            });
             ui.add_space(4.0);
             let size = ui.available_width().min(ui.available_height()).max(0.0);
             let (map, interaction) = ui.allocate_ui_with_layout(
@@ -100,21 +131,18 @@ impl Scenario {
                 |ui| ui.allocate_exact_size(Vec2::splat(size), Sense::click_and_drag()),
             ).inner;
             if let Some(pos) = interaction.interact_pointer_pos().filter(|_| interaction.clicked() || interaction.dragged()) {
-                let uv = (pos - map.min) / map.size();
-                self.center = ((uv.x * 2.0 - 1.0) * MAP_HALF, (1.0 - uv.y * 2.0) * MAP_HALF);
+                self.center = map::world_at(map, pos);
             }
-            let project = |x, y| Pos2::new(
-                map.center().x + (x / MAP_HALF) * map.width() / 2.0,
-                map.center().y - (y / MAP_HALF) * map.height() / 2.0,
-            );
+            let project = |x, y| map::project(map, x, y);
             let p = ui.painter_at(map);
-            p.image(terrain, map, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+            map::paint(&p, terrain, map, Color32::WHITE);
             let view = Rect::from_two_pos(project(self.center.0-1350.0, self.center.1-1050.0), project(self.center.0+1350.0, self.center.1+1050.0));
             let camera_color = Color32::from_rgb(123, 230, 203);
             let view = view.intersect(map);
             p.rect_filled(view, 5.0, camera_color.gamma_multiply(0.12));
             p.rect_stroke(view, 5.0, Stroke::new(2.0_f32, camera_color), egui::StrokeKind::Inside);
             for (id, actor) in &self.actors {
+                if !actor.alive { continue; }
                 let point = project(actor.x, actor.y);
                 let visible = self.visible(*id, actor);
                 p.circle_filled(point + Vec2::new(0.0, 2.0), 9.0, Color32::from_black_alpha(180));
@@ -132,11 +160,40 @@ impl Scenario {
                     p.rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * actor.hp_frac(), 4.0)), 2.0, Color32::LIGHT_GREEN);
                 }
             }
-            if self.stage == 4 {
+            if self.is_comeback() {
+                let frame = FRAMES[self.stage];
+                for (name, (x, y), highlighted) in frame.objectives() {
+                    if !highlighted && name == "Bounty (drill)" { continue; }
+                    let point = project(x, y);
+                    let ink = if highlighted { Color32::from_rgb(248, 214, 134) } else { Color32::from_rgb(177, 211, 217) };
+                    p.circle_filled(point, if highlighted { 4.0 } else { 3.0 }, ink);
+                    let margin = (map.width() / 2.0).min(60.0);
+                    let label_x = point.x.clamp(map.left() + margin, map.right() - margin);
+                    p.text(egui::pos2(label_x, point.y + 7.0), egui::Align2::CENTER_TOP,
+                        name, egui::FontId::proportional(11.0), ink);
+                }
+                let (x, y, seen) = frame.enemy_on_map();
+                let position = project(x, y);
+                if seen {
+                    map::enemy_marker(&p, position, 7.0);
+                } else {
+                    p.circle_stroke(position, 7.0, Stroke::new(1.5_f32, map::ENEMY_MARKER));
+                }
+                p.text(position - Vec2::new(0.0, 12.0), egui::Align2::CENTER_BOTTOM,
+                    if seen { "Enemies visible" } else { "Last seen" },
+                    egui::FontId::proportional(12.0), map::ENEMY_MARKER);
+            }
+            if !self.is_comeback() && self.stage == 4 {
                 let position = project(WARD.0, WARD.1);
                 p.circle_stroke(position, 6.0, Stroke::new(2.0_f32, Color32::from_rgb(222, 180, 85)));
             }
-            if self.stage == 3 && !view.contains(project(CARRY.0, CARRY.1)) {
+            if self.enemy_visible() {
+                let position = project(ENEMY_POSITION.0, ENEMY_POSITION.1);
+                map::enemy_marker(&p, position, 7.0);
+                p.text(position - Vec2::new(0.0, 12.0), egui::Align2::CENTER_BOTTOM,
+                    hero_display(ENEMY_HERO), egui::FontId::proportional(12.0), map::ENEMY_MARKER);
+            }
+            if !self.is_comeback() && self.stage == 3 && !view.contains(project(CARRY.0, CARRY.1)) {
                 let direction = (project(CARRY.0, CARRY.1) - view.center()).normalized();
                 let start = view.center() + direction * 26.0;
                 p.arrow(start, direction * 24.0, Stroke::new(2.5_f32, Color32::GOLD));
@@ -146,7 +203,7 @@ impl Scenario {
     }
 
     fn visible(&self, id: u32, actor: &PlayerState) -> bool {
-        self.stage != 6 && !(self.stage == 0 && id == 1002)
+        actor.alive && !self.frames_uncertain() && !(!self.is_comeback() && self.stage == 0 && id == 1002)
             && (actor.x - self.center.0).abs() <= 1350.0 && (actor.y - self.center.1).abs() <= 1050.0
     }
 
@@ -155,27 +212,46 @@ impl Scenario {
             return None;
         }
         self.last_frame = Some(now);
-        let clock = 600 + self.stage as i32 * 5;
+        let clock = if self.is_comeback() { FRAMES[self.stage].clock } else { 600 + self.stage as i32 * 5 };
         let mut me = demo::hero("abaddon", 9, 0.0, 0.0, &["phase_boots", "magic_wand"]);
         me.clock = clock;
         team.set_my_state(me);
         team.connected = true;
+        let drill_frame = self.is_comeback().then(|| FRAMES[self.stage]);
         for (id, actor) in &mut self.actors {
             actor.clock = clock;
             actor.health = if *id == 1001 && self.stage >= 3 { 540 } else { 1300 };
+            if let Some(frame) = drill_frame {
+                if *id == 1001 {
+                    (actor.x, actor.y) = frame.carry;
+                    actor.alive = frame.carry_alive;
+                    actor.respawn_seconds = if frame.carry_alive { 0 } else { 18 };
+                    if !frame.carry_alive { actor.health = 0; }
+                    actor.items.retain(|item| item.name != "black_king_bar");
+                    if frame.bkb {
+                        actor.items.push(protocol::Item { name: "black_king_bar".into(), charges: None, cooldown: 0 });
+                    }
+                } else if *id == 1002 {
+                    (actor.x, actor.y) = frame.support;
+                }
+            }
             team.mates.entry(*id).or_insert_with(|| Mate::new(*id, hero_display(&actor.hero))).update(actor.clone(), now);
         }
         if self.entered {
             self.entered = false;
             team.callouts.clear();
-            if self.stage == 3 {
+            if !self.is_comeback() && self.stage == 3 {
                 team.apply(ServerMsg::Callout { id: 1001, server_ms: 0, kind: CalloutKind::Help, x: CARRY.0, y: CARRY.1 });
             }
         }
-        let enemy = (self.stage == 4 || self.stage == 5).then(|| {
+        let enemy = (!self.is_comeback() && (self.stage == 4 || self.stage == 5)).then(|| {
             let mut sample = demo::enemy_snapshot(clock);
             sample.wards.clear();
-            sample.heroes.retain(|hero| hero.hero == "juggernaut");
+            sample.heroes.retain(|hero| self.enemy_visible() && hero.hero == ENEMY_HERO);
+            for hero in &mut sample.heroes {
+                (hero.x, hero.y) = ENEMY_POSITION;
+                hero.magic_immune = true;
+            }
             if self.stage == 4 {
                 sample.wards.push(EnemyWard { kind: "observer".into(), x: WARD.0, y: WARD.1, age: 0 });
             }
@@ -187,15 +263,24 @@ impl Scenario {
     }
 
     pub fn frames_uncertain(&self) -> bool {
-        self.stage == 6
+        !self.is_comeback() && self.stage == 6
     }
 
-    pub fn observed_bkb(&self, now: Instant) -> bool {
-        self.stage == 5 && now.duration_since(self.since) < Duration::from_secs(5)
+    fn enemy_visible(&self) -> bool {
+        !self.is_comeback() && self.stage == 5
+    }
+
+    pub fn radar_preview(&self) -> bool {
+        self.radar_preview
+    }
+
+    pub fn observed_bkb(&self, now: Instant) -> Option<String> {
+        (self.enemy_visible() && now.duration_since(self.since) < Duration::from_secs(5))
+            .then(|| format!("{} used BKB · observed just now", hero_display(ENEMY_HERO)))
     }
 
     pub fn review(&self, role: CoachingRole) -> Option<&'static str> {
-        (self.stage == 7).then_some(match role {
+        (!self.is_comeback() && self.stage == 7).then_some(match role {
             CoachingRole::Carry => "Call for help before pressure forces you away from the lane.",
             CoachingRole::Mid => "Check the rune timer before committing to the top rotation.",
             CoachingRole::Offlane => "Check whether follow-up is in range before starting the fight.",
@@ -219,6 +304,81 @@ pub fn role_picker(ui: &mut egui::Ui, override_role: &mut Option<CoachingRole>, 
 mod tests {
     use super::*;
     use crate::visibility::VisibleHealth;
+
+    #[test]
+    fn comeback_step_updates_the_roster_and_replaces_the_call() {
+        let mut scenario = Scenario::comeback();
+        let mut team = Team::new("Support".into());
+        scenario.tick(&mut team, Instant::now());
+        assert!(team.mates[&1001].state.as_ref().unwrap().alive);
+        scenario.since = Instant::now() - Duration::from_secs(1);
+        assert!(scenario.coach_voice().unwrap().starts_with("Give mid"));
+
+        let ctx = egui::Context::default();
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1100.0, 740.0))),
+            events: vec![egui::Event::Key {
+                key: egui::Key::ArrowRight, physical_key: Some(egui::Key::ArrowRight),
+                pressed: true, repeat: false, modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            scenario.ui(ctx, egui::TextureId::User(42), &mut None, &mut "detailed".into());
+        });
+        scenario.tick(&mut team, Instant::now());
+        assert!(!team.mates[&1001].state.as_ref().unwrap().alive);
+        scenario.since = Instant::now() - Duration::from_secs(1);
+        assert!(scenario.coach_voice().unwrap().starts_with("Change of plan"));
+    }
+
+    #[test]
+    fn enemy_sample_is_removed_when_the_observation_ends() {
+        let now = Instant::now();
+        let mut team = Team::new("Support".into());
+        let mut scenario = Scenario::default();
+        assert!(!scenario.radar_preview());
+        scenario.tick(&mut team, now);
+        assert!(team.enemy.is_none());
+
+        scenario.go(4, now);
+        scenario.tick(&mut team, now);
+        assert!(team.enemy.as_ref().unwrap().heroes.is_empty());
+
+        scenario.go(5, now);
+        scenario.tick(&mut team, now);
+        let heroes = &team.enemy.as_ref().unwrap().heroes;
+        assert_eq!(heroes.len(), 1);
+        assert_eq!(heroes[0].hero, ENEMY_HERO);
+        assert!(heroes[0].alive && map::in_bounds(heroes[0].x, heroes[0].y));
+
+        let later = now + Duration::from_secs(5);
+        scenario.go(6, later);
+        scenario.tick(&mut team, later);
+        assert!(team.enemy.is_none() && team.enemy_at.is_none());
+    }
+
+    #[test]
+    fn whole_map_draws_the_enemy_only_during_the_visible_stage() {
+        let ctx = egui::Context::default();
+        let mut scenario = Scenario::default();
+        let mut role = None;
+        let mut layout = "detailed".into();
+        for (stage, expected) in [(0, 0), (4, 0), (5, 1), (6, 0)] {
+            scenario.go(stage, Instant::now());
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1100.0, 740.0))),
+                ..Default::default()
+            };
+            let output = ctx.run(input, |ctx| {
+                scenario.ui(ctx, egui::TextureId::User(42), &mut role, &mut layout);
+            });
+            let markers = output.shapes.iter().filter(|shape| {
+                matches!(&shape.shape, egui::Shape::Path(path) if path.fill == map::ENEMY_MARKER)
+            }).count();
+            assert_eq!(markers, expected, "stage {stage}");
+        }
+    }
 
     #[test]
     fn whole_map_pan_restores_carry_health_and_help_is_a_real_callout() {

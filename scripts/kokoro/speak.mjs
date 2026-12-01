@@ -38,7 +38,8 @@ let player;
 let activePlayback;
 
 function startPlayer() {
-  const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", playback], {
+  const powershell = `${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
+  const child = spawn(powershell, ["-NoProfile", "-NonInteractive", "-Command", playback], {
     windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -119,8 +120,9 @@ function joinSegments(name, tail) {
 
 async function main() {
   const prepare = process.argv.includes("--prepare");
-  if (!prepare) startPlayer();
-  const input = prepare ? null : createInterface({ input: process.stdin, crlfDelay: Infinity });
+  const check = process.argv.includes("--check");
+  if (!prepare && !check) startPlayer();
+  const input = prepare || check ? null : createInterface({ input: process.stdin, crlfDelay: Infinity });
   const cues = input?.[Symbol.asyncIterator]();
   const [network, tokenizer] = await Promise.all([
     StyleTextToSpeech2Model.from_pretrained(model, {
@@ -129,6 +131,16 @@ async function main() {
     AutoTokenizer.from_pretrained(model),
   ]);
   const tts = new KokoroTTS(network, tokenizer);
+  if (check) {
+    const audio = await tts.generate("Juggernaut needs help, bottom.", options);
+    const samples = audio.audio;
+    if (samples.length < 12000 || !samples.every(Number.isFinite) || !samples.some(x => Math.abs(x) > 0.02)) {
+      throw new Error("Emma returned invalid or silent samples");
+    }
+    const hash = createHash("sha256").update(Buffer.from(audio.toWav())).digest("hex");
+    console.log(`Kokoro Emma (${voice}) synthesized ${samples.length} offline samples. WAV SHA256 ${hash}`);
+    return;
+  }
   const segments = new Map();
 
   async function readSegment(text) {
@@ -159,7 +171,9 @@ async function main() {
     return samples;
   }
 
-  const defaultSegments = [...tails.values(), "Teammate", "Faceless Void", "Lina"];
+  const customSegments = prepare ? process.argv.slice(process.argv.indexOf("--prepare") + 1) : [];
+  const defaultSegments = [...tails.values(), "Teammate", "Faceless Void", "Lina",
+    ...customSegments.filter((text) => text.length > 0 && text.length <= 180)];
   if (prepare) {
     await mkdir(cache, { recursive: true });
     for (const text of defaultSegments) await segment(text);
@@ -176,11 +190,13 @@ async function main() {
   const warm = new Set(defaultSegments.filter((text) => !segments.has(text)));
   let request;
   let playing;
+  let activeCue;
+  let latestCoach;
   let warming;
   let closed = false;
 
   async function playCue(cue) {
-    if (Date.now() >= cue.expires) return;
+    if (Date.now() >= cue.expires || (cue.coach && latestCoach !== cue)) return;
     let audio;
     let text;
     if (typeof cue.hero === "string" && cue.hero.length <= 80 && tails.has(cue.area)) {
@@ -194,7 +210,7 @@ async function main() {
     } else {
       return;
     }
-    if (Date.now() >= cue.expires) return;
+    if (Date.now() >= cue.expires || (cue.coach && latestCoach !== cue)) return;
     await play(audio.toWav(), () => {
       console.log(`Kokoro Emma started (${Date.now() - cue.queued} ms): ${text}`);
     });
@@ -210,9 +226,12 @@ async function main() {
       if (warming && !ready) return;
       const cue = request;
       request = undefined;
+      activeCue = cue;
       playing = playCue(cue)
-        .catch((error) => console.error(`Kokoro cue failed: ${error.message}`))
-        .finally(() => { playing = undefined; next(); });
+        .catch((error) => {
+          if (!cue.coach || latestCoach === cue) console.error(`Kokoro cue failed: ${error.message}`);
+        })
+        .finally(() => { activeCue = undefined; playing = undefined; next(); });
     } else if (!closed && !warming && warm.size > 0) {
       const text = warm.values().next().value;
       warm.delete(text);
@@ -232,6 +251,10 @@ async function main() {
           }
         }
       } else if (Number.isFinite(cue.expires) && Number.isFinite(cue.queued)) {
+        if (cue.coach === true) {
+          latestCoach = cue;
+          if (activeCue?.coach && activePlayback) activePlayback.child.kill();
+        }
         request = cue;
       }
       next();

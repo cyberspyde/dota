@@ -160,7 +160,9 @@ Try it without Dota by selecting **Open offline simulator** in Settings or runni
 
 ### Offline voice alerts on Windows
 
-Install Node.js 20 or later and run `.\scripts\kokoro\setup.ps1` once. Set
+The public Windows executable includes Emma, the speech model, and its runtime.
+For a Cargo build without the embedded runtime, install Node.js 20 or later
+and run `.\scripts\kokoro\setup.ps1` once. Set
 `kokoro_dir` under `[overlay]` in the agent's `agent.toml` to the
 `scripts/kokoro` directory. An absolute TOML literal string (single
 quotes around the Windows path) or a path relative to `agent.toml` works.
@@ -206,6 +208,29 @@ map, switch coaching roles, compare Detailed and Compact, and step through
 teammate health, help, wards, and observed item events. No Dota or relay session
 is required. Camera observations and enemy events in this mode are fixtures.
 Live camera detection and validation are still pending.
+
+The mini radar is off by default. Enable it in **Settings → Overlay → Mini
+radar**. In the offline simulator, **Mini radar preview** toggles it for that
+session. Step to **Enemy visible · BKB observed** to see the marker, then step
+to **Enemy left vision** to see it disappear.
+
+Open **Comeback drill** from Settings or run `cyberspyde-agent.exe --comeback-demo`.
+**Step** moves from the initial retreat to a failed plan, a carry escort,
+lotus and bounty pickups, a mid push, a reset when enemy sightings expire,
+and a checked top Roshan window.
+The role picker changes the player's instruction. The offline ranker is fitted
+to synthetic coaching preferences, and the drill uses staged map observations.
+The Windows download includes Kokoro Emma and its offline model. It extracts
+the runtime under your Windows user profile in the background when voice is
+enabled. No separate Node.js or model download is needed. Run
+`cyberspyde-agent.exe --check-voice` to verify silent offline synthesis.
+
+The drill uses replay-derived anchors for both lotus pools and Roshan pits on
+schematic terrain. The anchors come from [gem-dota's map fixtures](https://github.com/whanyu1212/gem-dota/blob/8aec34336f204b36367d9627ee02cf34f4de53d6/tests/test_trace_river_region.py).
+The opening-pit behavior follows [Valve's 7.41 notes](https://www.dota2.com/patches/7.41)
+and the [7.42a patch](https://www.dota2.com/newsentry/689774670193362169).
+The ranker uses original synthetic examples informed by [BSJ's objective-conversion review](https://bsjdota.com/blog/stop-throwing-easy-games-razor-guide/)
+and [Team Liquid's tOfu interview](https://teamliquid.com/articles/blast-slam-vi-victory-tofu).
 
 The legacy enemy bridge cannot attest to player visibility. It is excluded
 from live recommendations and relay forwarding. Enemy examples in the

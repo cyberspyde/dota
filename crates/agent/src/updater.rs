@@ -60,7 +60,7 @@ fn runtime() -> Option<tokio::runtime::Runtime> {
 
 fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .timeout(Duration::from_secs(120))
+        .read_timeout(Duration::from_secs(30))
         .connect_timeout(Duration::from_secs(4))
         .user_agent(concat!("cyberspyde-agent/", env!("CARGO_PKG_VERSION")))
         .build()
@@ -288,9 +288,10 @@ mod tests {
     }
 }
 
-pub fn open_simulator() -> bool {
+pub fn open_simulator(comeback: bool) -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
-    match std::process::Command::new(exe).arg("--scenario-demo").spawn() {
+    let mode = if comeback { "--comeback-demo" } else { "--scenario-demo" };
+    match std::process::Command::new(exe).arg(mode).spawn() {
         Ok(_) => true,
         Err(error) => {
             tracing::warn!("could not open the simulator: {error}");

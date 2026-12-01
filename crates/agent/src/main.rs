@@ -12,12 +12,14 @@
 mod builds;
 mod counters;
 mod coach;
+mod comeback;
 mod config;
 mod demo;
 mod dota;
 mod forms;
 mod gsi;
 mod hotkeys;
+mod map;
 mod net;
 mod overlay;
 mod postgame;
@@ -26,6 +28,8 @@ mod team;
 mod theme;
 mod updater;
 mod voice;
+#[cfg(windows)]
+mod voice_bundle;
 mod visibility;
 mod scenario;
 #[cfg(test)]
@@ -49,18 +53,20 @@ struct Args {
     offline_demo: bool,
     voice_demo: bool,
     scenario_demo: bool,
+    comeback_demo: bool,
     headless: bool,
     no_install: bool,
     setup: bool,
     console: bool,
     check_connection: bool,
+    check_voice: bool,
     no_update: bool,
     /// Started by an update: wait for the previous copy to exit.
     wait_old: bool,
 }
 
 fn parse_args() -> Args {
-    let mut a = Args { config: config::default_path(), demo: false, offline_demo: false, voice_demo: false, scenario_demo: false, headless: false, no_install: false, setup: false, console: false, check_connection: false, no_update: false, wait_old: false };
+    let mut a = Args { config: config::default_path(), demo: false, offline_demo: false, voice_demo: false, scenario_demo: false, comeback_demo: false, headless: false, no_install: false, setup: false, console: false, check_connection: false, check_voice: false, no_update: false, wait_old: false };
     let mut it = std::env::args().skip(1);
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -73,6 +79,7 @@ fn parse_args() -> Args {
             },
             "--demo" => a.demo = true,
             "--scenario-demo" => { a.demo = true; a.offline_demo = true; a.scenario_demo = true; }
+            "--comeback-demo" => { a.demo = true; a.offline_demo = true; a.scenario_demo = true; a.comeback_demo = true; }
             "--voice-demo" => { a.demo = true; a.offline_demo = true; a.voice_demo = true; }
             "--offline-demo" => { a.demo = true; a.offline_demo = true; }
             "--headless" => a.headless = true,
@@ -80,6 +87,7 @@ fn parse_args() -> Args {
             "--setup" => a.setup = true,
             "--console" => a.console = true,
             "--check-connection" => a.check_connection = true,
+            "--check-voice" => a.check_voice = true,
             "--version" => {
                 println!("Dota Team Link {}", env!("CARGO_PKG_VERSION"));
                 std::process::exit(0);
@@ -91,8 +99,10 @@ fn parse_args() -> Args {
                 println!(
                     "cyberspyde-agent [--setup] [--config agent.toml] [--demo] [--headless] [--no-install] [--console]\n\
                      --check-connection  test the saved team server and key without joining a match\n\
+                     --check-voice  silently synthesize an offline Emma test phrase\n\
                      --setup       open the setup window again\n\
                      --scenario-demo  interactive offline whole-map scenario\n\
+                     --comeback-demo  offline comeback coach drill\n\
                      --voice-demo   start the offline help voice demo with the panel hidden\n\
                      --offline-demo  try the overlay locally without connecting to the team relay\n\
                      --demo        fake game data, to try the overlay without Dota\n\
@@ -239,7 +249,8 @@ fn init_logging(args: &Args) {
         return;
     }
     // Fresh log each start, next to the settings file.
-    let path = args.config.with_file_name("agent.log");
+    let name = if args.comeback_demo { "comeback-demo.log" } else { "agent.log" };
+    let path = args.config.with_file_name(name);
     match std::fs::File::create(&path) {
         Ok(f) => tracing_subscriber::fmt().with_env_filter(filter()).with_ansi(false).with_writer(Mutex::new(f)).init(),
         Err(_) => tracing_subscriber::fmt().with_env_filter(filter()).init(),
@@ -281,6 +292,14 @@ fn main() {
         return;
     }
     let args = parse_args();
+    if args.check_voice {
+        let configured = args.config.with_file_name("kokoro");
+        match voice::check(&configured) {
+            Ok(report) => println!("{report}"),
+            Err(error) => { eprintln!("Offline Emma check failed: {error}"); std::process::exit(1); }
+        }
+        return;
+    }
     if args.check_connection {
         std::process::exit(if check_saved_connection(&args.config) { 0 } else { 1 });
     }
@@ -455,7 +474,7 @@ fn main() {
         rt.block_on(async {
             let _ = tokio::signal::ctrl_c().await;
         });
-    } else if let Err(e) = overlay::run(cfg, args.config, team, notify, out_tx, net_tx, db, !args.demo, args.voice_demo, args.scenario_demo) {
+    } else if let Err(e) = overlay::run(cfg, args.config, team, notify, out_tx, net_tx, db, !args.demo, args.voice_demo, args.scenario_demo, args.comeback_demo) {
         error!("overlay failed: {e}");
         message_box(&format!("The overlay could not start:\n{e}"));
     }

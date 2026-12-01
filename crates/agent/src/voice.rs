@@ -111,8 +111,11 @@ impl Kokoro {
         use std::process::{Command, Stdio};
         use std::sync::mpsc;
 
+        let directory = crate::voice_bundle::directory(directory)?;
         let script = directory.join("speak.mjs").canonicalize()?;
-        let mut child = Command::new("node.exe")
+        let portable = directory.join("node.exe");
+        let node = if portable.is_file() { portable } else { "node.exe".into() };
+        let mut child = Command::new(node)
             .arg(script)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -167,6 +170,11 @@ impl Kokoro {
         self.send(serde_json::json!({ "text": text, "queued": queued, "expires": queued + 4_000 }));
     }
 
+    pub fn coach(&self, text: &str) {
+        let queued = protocol::now_ms();
+        self.send(serde_json::json!({ "text": text, "coach": true, "queued": queued, "expires": queued + 15_000 }));
+    }
+
     fn send(&self, cue: serde_json::Value) -> bool {
         match self.cues.try_send(cue.to_string()) {
             Ok(()) => true,
@@ -180,6 +188,26 @@ impl Kokoro {
             }
         }
     }
+}
+
+#[cfg(windows)]
+pub fn check(configured: &std::path::Path) -> std::io::Result<String> {
+    use std::os::windows::process::CommandExt;
+    let directory = crate::voice_bundle::directory(configured)?;
+    let portable = directory.join("node.exe");
+    let node = if portable.is_file() { portable } else { "node.exe".into() };
+    let output = std::process::Command::new(node)
+        .arg(directory.join("speak.mjs")).arg("--check")
+        .creation_flags(crate::voice_bundle::NO_WINDOW).output()?;
+    if !output.status.success() {
+        return Err(std::io::Error::other(String::from_utf8_lossy(&output.stderr).into_owned()));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().into())
+}
+
+#[cfg(not(windows))]
+pub fn check(_configured: &std::path::Path) -> std::io::Result<String> {
+    Err(std::io::Error::other("Offline Emma requires Windows"))
 }
 
 impl Drop for Kokoro {

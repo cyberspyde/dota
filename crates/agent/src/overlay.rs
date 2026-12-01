@@ -8,6 +8,7 @@ use crate::{
     config::{self, Config},
     dota::FeedStatus,
     forms,
+    map,
     net::NetConfig,
     setup,
     team::{Mate, Notifier, Severity, SharedTeam, Status, MAP_HALF},
@@ -203,9 +204,11 @@ pub struct OverlayApp {
     coach: Coach,
     voice: crate::voice::VoiceTracker,
     kokoro: Option<crate::voice::Kokoro>,
+    voice_startup: Option<std::sync::mpsc::Receiver<std::io::Result<crate::voice::Kokoro>>>,
     voice_start_attempted: bool,
     voice_demo: bool,
     scenario: Option<crate::scenario::Scenario>,
+    map_terrain: Option<egui::TextureHandle>,
     visibility: crate::visibility::VisibleHealth,
     role_override: Option<CoachingRole>,
     matchup_hero: Option<String>,
@@ -243,11 +246,12 @@ pub fn run(
     _enable_tray: bool,
     voice_demo: bool,
     scenario_demo: bool,
+    comeback_demo: bool,
 ) -> eframe::Result<()> {
     let w = cfg.overlay.width();
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(if scenario_demo { "Dota Team Link Simulator" } else { TITLE })
+            .with_title(if comeback_demo { "Dota Team Link Simulator · Comeback Coach" } else if scenario_demo { "Dota Team Link Simulator" } else { TITLE })
             .with_inner_size(if scenario_demo { [1100.0, 740.0] } else { [w * cfg.overlay.scale, H * cfg.overlay.scale] })
             .with_position([cfg.overlay.x, cfg.overlay.y])
             .with_decorations(scenario_demo)
@@ -271,7 +275,7 @@ pub fn run(
             let mut app = OverlayApp::new(cfg, cfg_path, team, out, net_tx, db, !scenario_demo);
             app.hidden = voice_demo || (!scenario_demo && _enable_tray);
             if scenario_demo {
-                app.scenario = Some(crate::scenario::Scenario::default());
+                app.scenario = Some(if comeback_demo { crate::scenario::Scenario::comeback() } else { crate::scenario::Scenario::default() });
                 app.cfg.overlay.hide_visible_health = true;
                 app.role_override = Some(CoachingRole::HardSupport);
             }
@@ -323,6 +327,7 @@ impl OverlayApp {
             hidden: false,
             voice_demo: false,
             scenario: None,
+            map_terrain: None,
             visibility: Default::default(),
             role_override: None,
             matchup_hero: None,
@@ -333,6 +338,7 @@ impl OverlayApp {
             coach: Coach::default(),
             voice: crate::voice::VoiceTracker::default(),
             kokoro: None,
+            voice_startup: None,
             voice_start_attempted: false,
             started: Instant::now(),
             styled_theme: None,
@@ -792,7 +798,8 @@ impl eframe::App for OverlayApp {
 
         let now = Instant::now();
         if let Some(scenario) = self.scenario.as_mut() {
-            scenario.ui(ctx, &mut self.role_override, &mut self.cfg.overlay.density);
+            let terrain = map::terrain(ctx, &mut self.map_terrain);
+            scenario.ui(ctx, terrain, &mut self.role_override, &mut self.cfg.overlay.density);
             if let Some(observation) = scenario.tick(&mut self.team.lock().unwrap(), now) {
                 self.visibility.observe(now, observation);
             }
@@ -830,14 +837,47 @@ impl eframe::App for OverlayApp {
         let voice_enabled = crate::voice::enabled();
         if voice_enabled && !self.voice_start_attempted {
             self.voice_start_attempted = true;
-            let directory = self.cfg_path.with_file_name("").join(&self.cfg.overlay.kokoro_dir);
-            match crate::voice::Kokoro::start(&directory) {
-                Ok(worker) => self.kokoro = Some(worker),
-                Err(error) => tracing::warn!("Kokoro unavailable at {}: {error}", directory.display()),
+            let mut directory = self.cfg_path.with_file_name("").join(&self.cfg.overlay.kokoro_dir);
+            if self.scenario.as_ref().is_some_and(crate::scenario::Scenario::is_comeback)
+                && !directory.join("speak.mjs").is_file()
+            {
+                if let Some(project) = self.cfg_path.parent().and_then(std::path::Path::parent) {
+                    let provisioned = project.join("scripts").join("kokoro");
+                    if provisioned.join("speak.mjs").is_file() {
+                        directory = provisioned;
+                    }
+                }
+            }
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.voice_startup = Some(rx);
+            std::thread::spawn(move || {
+                let _ = tx.send(crate::voice::Kokoro::start(&directory));
+            });
+        }
+        if let Some(result) = self.voice_startup.as_ref().and_then(|rx| match rx.try_recv() {
+            Ok(result) => Some(result),
+            Err(std::sync::mpsc::TryRecvError::Empty) => None,
+            Err(error) => Some(Err(std::io::Error::other(error))),
+        }) {
+            self.voice_startup = None;
+            match result {
+                Ok(worker) => {
+                    if let Some(scenario) = self.scenario.as_ref() {
+                        worker.prime(scenario.coach_voice_lines());
+                    }
+                    self.kokoro = Some(worker);
+                }
+                Err(error) => tracing::warn!("Offline Emma unavailable: {error}"),
             }
         }
         let in_match = me.as_ref().and_then(|m| m.state.as_ref()).is_some_and(|s| s.in_match());
-        if let Some(kokoro) = self.kokoro.as_ref().filter(|_| voice_enabled && in_match) {
+        let comeback_active = self.scenario.as_ref().is_some_and(crate::scenario::Scenario::is_comeback);
+        if let Some(kokoro) = self.kokoro.as_ref().filter(|_| voice_enabled && comeback_active) {
+            if let Some(line) = self.scenario.as_mut().and_then(crate::scenario::Scenario::coach_voice) {
+                kokoro.coach(line);
+            }
+        }
+        if let Some(kokoro) = self.kokoro.as_ref().filter(|_| voice_enabled && in_match && !comeback_active) {
             use crate::voice::VoiceLine;
 
             kokoro.prime(mates.iter().filter_map(|mate| mate.state.as_ref())
@@ -931,9 +971,8 @@ impl eframe::App for OverlayApp {
                     }
                 }
             }
-            if self.scenario.as_ref().is_some_and(|scenario| scenario.observed_bkb(now)) {
-                return matches!(role, CoachingRole::Carry | CoachingRole::Mid | CoachingRole::Offlane)
-                    .then(|| "Juggernaut used BKB · observed just now".into());
+            if let Some(cue) = self.scenario.as_ref().and_then(|scenario| scenario.observed_bkb(now)) {
+                return matches!(role, CoachingRole::Carry | CoachingRole::Mid | CoachingRole::Offlane).then_some(cue);
             }
             if let Some(ward) = enemy.as_ref().and_then(|intel| intel.wards.first()) {
                 let nearby = me.as_ref().and_then(Mate::pos)
@@ -1177,9 +1216,11 @@ impl eframe::App for OverlayApp {
                 enemy_panel(ui, &t, e, me.as_ref().and_then(|m| m.state.as_ref()).map(|s| s.hero.clone()));
             }
 
-            if ov.show_radar && !coach.focus {
+            if self.scenario.as_ref().map_or(ov.show_radar, crate::scenario::Scenario::radar_preview) && !coach.focus {
                 ui.add_space(5.0);
-                radar(ui, &t, me.as_ref(), &mates, &callouts, now, w - 32.0, enemy.as_ref());
+                let terrain = map::terrain(ctx, &mut self.map_terrain);
+                let examples = enemy.as_ref().filter(|_| ov.show_enemy && self.scenario.is_some());
+                radar(ui, &t, terrain, me.as_ref(), &mates, &callouts, now, w - 32.0, examples);
             }
 
             // Build help.
@@ -1462,12 +1503,6 @@ fn row_compact(ui: &mut egui::Ui, t: &Theme, m: &Mate, now: Instant, is_me: bool
     });
 }
 
-fn world_to_radar(r: Rect, x: f32, y: f32) -> Pos2 {
-    let fx = ((x + MAP_HALF) / (2.0 * MAP_HALF)).clamp(0.0, 1.0);
-    let fy = ((y + MAP_HALF) / (2.0 * MAP_HALF)).clamp(0.0, 1.0);
-    Pos2::new(r.left() + fx * r.width(), r.bottom() - fy * r.height())
-}
-
 /// Enemy draft, key items and map state from the in-game bridge.
 fn enemy_panel(ui: &mut egui::Ui, t: &Theme, e: &protocol::EnemyInfo, my_hero: Option<String>) {
     ui.label(RichText::new("ENEMY").size(9.5).strong().color(t.dim));
@@ -1545,12 +1580,25 @@ fn roshan_line(e: &protocol::EnemyInfo) -> String {
     s
 }
 
-fn radar(ui: &mut egui::Ui, t: &Theme, me: Option<&Mate>, mates: &[Mate], callouts: &[crate::team::CalloutEv], now: Instant, max: f32, enemy: Option<&protocol::EnemyInfo>) {
+fn radar(ui: &mut egui::Ui, t: &Theme, terrain: egui::TextureId, me: Option<&Mate>, mates: &[Mate], callouts: &[crate::team::CalloutEv], now: Instant, max: f32, examples: Option<&protocol::EnemyInfo>) {
     let size = max.min(130.0);
-    let (r, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+    let (r, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
     let p = ui.painter_at(r);
-    p.rect_filled(r, CornerRadius::same(8), t.track);
-    p.line_segment([r.left_bottom() + Vec2::new(8.0, -8.0), r.right_top() + Vec2::new(-8.0, 8.0)], Stroke::new(5.0_f32, t.accent.gamma_multiply(0.15)));
+    map::paint(&p, terrain, r, Color32::from_gray(168));
+    p.rect_stroke(r, 0.0, Stroke::new(1.0_f32, Color32::from_black_alpha(180)), egui::StrokeKind::Inside);
+    let project = |x: f32, y: f32| map::project(r, x.clamp(-MAP_HALF, MAP_HALF), y.clamp(-MAP_HALF, MAP_HALF));
+    let cursor = response.hover_pos();
+    let mut nearest = None;
+    let mut distance = 8.0;
+    let mut label = |pos: Pos2, name: &str| {
+        if let Some(cursor) = cursor {
+            let next = cursor.distance(pos);
+            if next < distance {
+                distance = next;
+                nearest = Some(name.to_owned());
+            }
+        }
+    };
     // 0..5 px ring growth on an 800 ms cycle.
     let pulse = (protocol::now_ms() % 800) as f32 / 800.0 * 5.0;
     for c in callouts {
@@ -1558,7 +1606,7 @@ fn radar(ui: &mut egui::Ui, t: &Theme, me: Option<&Mate>, mates: &[Mate], callou
             if !c.x.is_finite() || !c.y.is_finite() {
                 continue;
             }
-            let pos = world_to_radar(r, c.x, c.y);
+            let pos = project(c.x, c.y);
             let color = match c.kind {
                 CalloutKind::Help => t.bad,
                 CalloutKind::Retreat => t.warn,
@@ -1570,27 +1618,35 @@ fn radar(ui: &mut egui::Ui, t: &Theme, me: Option<&Mate>, mates: &[Mate], callou
             }
         }
     }
-    // Enemy wards from the in-game bridge: blue = Sentry, orange = Observer (in-game colors).
-    if let Some(e) = enemy {
-        for wd in &e.wards {
+    if let Some(sample) = examples {
+        for wd in sample.wards.iter().filter(|ward| map::in_bounds(ward.x, ward.y)) {
             let c = if wd.kind == "sentry" { t.mana } else { t.warn };
-            p.circle_filled(world_to_radar(r, wd.x, wd.y), 2.5, c.gamma_multiply(0.8));
+            let pos = project(wd.x, wd.y);
+            p.rect_filled(Rect::from_center_size(pos, Vec2::splat(6.0)), 1.0, Color32::BLACK);
+            p.rect_filled(Rect::from_center_size(pos, Vec2::splat(4.0)), 1.0, c);
+        }
+        for hero in sample.heroes.iter().filter(|hero| hero.alive && !hero.hero.is_empty() && map::in_bounds(hero.x, hero.y)) {
+            let pos = project(hero.x, hero.y);
+            map::enemy_marker(&p, pos, 5.0);
+            label(pos, &format!("Enemy sample · {}", hero_display(&hero.hero)));
         }
     }
-    let draw = |m: &Mate, is_me: bool| {
+    let mut draw = |m: &Mate, is_me: bool| {
         let status = m.status(now);
         if matches!(status, Status::Stale | Status::Dead) {
             return;
         }
         let Some((x, y)) = m.pos().filter(|(x, y)| x.is_finite() && y.is_finite()) else { return };
-        let pos = world_to_radar(r, x, y);
+        let pos = project(x, y);
         if status == Status::UnderAttack {
             p.circle_stroke(pos, 4.0 + pulse, Stroke::new(1.5_f32, t.bad));
         }
+        p.circle_filled(pos, 5.0, Color32::BLACK);
         p.circle_filled(pos, 3.5, status_color(t, status));
         if is_me {
-            p.circle_stroke(pos, 6.0, Stroke::new(1.0_f32, t.text));
+            p.circle_stroke(pos, 6.0, Stroke::new(1.4_f32, Color32::WHITE));
         }
+        label(pos, &m.name);
     };
     for m in mates {
         draw(m, false);
@@ -1598,11 +1654,41 @@ fn radar(ui: &mut egui::Ui, t: &Theme, me: Option<&Mate>, mates: &[Mate], callou
     if let Some(me) = me {
         draw(me, true);
     }
+    if let Some(name) = nearest {
+        response.on_hover_text(name);
+    }
 }
 
 #[cfg(test)]
 mod menu_layout_tests {
     use super::*;
+
+    #[test]
+    fn radar_draws_terrain_and_only_living_in_bounds_enemy_samples() {
+        let ctx = egui::Context::default();
+        let terrain = egui::TextureId::User(42);
+        let mut sample = crate::demo::enemy_snapshot(610);
+        sample.heroes.truncate(1);
+        let mut invalid = sample.heroes[0].clone();
+        invalid.x = f32::NAN;
+        sample.heroes.push(invalid);
+        let mut dead = sample.heroes[0].clone();
+        dead.alive = false;
+        sample.heroes.push(dead);
+        for (examples, expected) in [(None, 0), (Some(&sample), 1)] {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::splat(256.0))),
+                ..Default::default()
+            };
+            let shapes = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    radar(ui, &theme::get("glass"), terrain, None, &[], &[], Instant::now(), 130.0, examples);
+                });
+            }).shapes;
+            assert!(shapes.iter().any(|s| matches!(&s.shape, Shape::Mesh(mesh) if mesh.texture_id == terrain)));
+            assert_eq!(shapes.iter().filter(|s| matches!(&s.shape, Shape::Path(path) if path.fill == map::ENEMY_MARKER)).count(), expected);
+        }
+    }
 
     #[test]
     fn menu_fits_small_display_at_large_zoom_and_centers_by_default() {
