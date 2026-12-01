@@ -5082,5 +5082,2307 @@
       "mid": "You are a powerful ganker and fighter. Use your mobility to find pickoffs and control the tempo. A good ultimate can win a teamfight.",
       "late": "You are a powerful right-click carry. Your job is to jump on backline heroes and burst them down. You excel at skirmishes and pickoffs."
     }
+  },
+  {
+    "heroId": "anti_mage",
+    "mood": "aggressive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "echo_sabre",
+        "name": "Echo Sabre",
+        "cost": 2500,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Double attack for burst and sustain."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Focus on mana efficiency and positioning.",
+        "Use Blink to engage or escape based on mana.",
+        "Stack Echo Sabre for burst and sustain.",
+        "Stay close to your team for protection.",
+        "Use Blink to reposition in fights."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without Blink ready.",
+        "Don't ignore your mana pool.",
+        "Don't fight without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Blink is your best friend.",
+        "Echo Sabre is your burst."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm aggressively and secure your mana pool. Use Blink to engage when you have mana.",
+      "mid": "With Echo Sabre and Blink, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Refresher and Assault, become an unkillable damage dealer. Stay close to your team."
+    }
+  },
+  {
+    "heroId": "doom_bringer",
+    "mood": "explosive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "aghanims_scepter",
+        "name": "Aghanim's Scepter",
+        "cost": 4200,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Massively upgrades your kit or survivability."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use Doom to shut down key enemies.",
+        "Position for maximum Doom value.",
+        "Stay close to your team for protection.",
+        "Use Blink to engage or escape."
+      ],
+      "donts": [
+        "Don't waste Doom on low-value targets.",
+        "Don't overextend without your team.",
+        "Don't ignore your positioning."
+      ],
+      "tips": [
+        "Doom is your best friend.",
+        "Position for maximum value.",
+        "Stay close to your team."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use Doom to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Aghanim's and Refresher, become an unkillable damage dealer."
+    }
+  },
+  {
+    "heroId": "muerta",
+    "mood": "creative",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "naga_siren",
+    "mood": "defensive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "guardian_greaves",
+        "name": "Guardian Greaves",
+        "cost": 3600,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team shield and mobility for sustained teamfights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Mekansm, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Guardian Greaves and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "natures_prophet",
+    "mood": "aggressive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "necrophos",
+    "mood": "explosive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "night_shade",
+    "mood": "chaos",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "night_stalker",
+    "mood": "aggressive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "omniknight",
+    "mood": "defensive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "guardian_greaves",
+        "name": "Guardian Greaves",
+        "cost": 3600,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team shield and mobility for sustained teamfights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Mekansm, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Guardian Greaves and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "pangolier",
+    "mood": "creative",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "phoenix",
+    "mood": "explosive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "puck",
+    "mood": "chaos",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "pudge",
+    "mood": "aggressive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "pyke",
+    "mood": "creative",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "queen_of_pain",
+    "mood": "explosive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "rattletrap",
+    "mood": "chaos",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "rubba",
+    "mood": "defensive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "guardian_greaves",
+        "name": "Guardian Greaves",
+        "cost": 3600,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team shield and mobility for sustained teamfights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Mekansm, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Guardian Greaves and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "slardar",
+    "mood": "aggressive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "slim",
+    "mood": "creative",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "sven",
+    "mood": "explosive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "timbersaw",
+    "mood": "chaos",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "tiny",
+    "mood": "aggressive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "treant_protector",
+    "mood": "defensive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "guardian_greaves",
+        "name": "Guardian Greaves",
+        "cost": 3600,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team shield and mobility for sustained teamfights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Mekansm, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Guardian Greaves and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "underlord",
+    "mood": "creative",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "undying",
+    "mood": "explosive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "vengeful_spirit",
+    "mood": "chaos",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "vision_assassin",
+    "mood": "aggressive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "warlock",
+    "mood": "defensive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "guardian_greaves",
+        "name": "Guardian Greaves",
+        "cost": 3600,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team shield and mobility for sustained teamfights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Mekansm, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Guardian Greaves and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "windranger",
+    "mood": "creative",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "wisp",
+    "mood": "explosive",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
+  },
+  {
+    "heroId": "wraith_king",
+    "mood": "chaos",
+    "items": [
+      {
+        "id": "phase_boots",
+        "name": "Phase Boots",
+        "cost": 1500,
+        "phase": "Early",
+        "priority": "Core",
+        "description": "Mobility and armor for positioning and escape."
+      },
+      {
+        "id": "blink",
+        "name": "Blink Dagger",
+        "cost": 2250,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Essential for engaging, escaping, or repositioning in fights."
+      },
+      {
+        "id": "orchid",
+        "name": "Orchid Malevolence",
+        "cost": 2700,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Silence and agility reduction to shut down key enemies."
+      },
+      {
+        "id": "mekansm",
+        "name": "Mekansm",
+        "cost": 2550,
+        "phase": "Mid",
+        "priority": "Core",
+        "description": "Team heal and armor for sustained fights."
+      },
+      {
+        "id": "assault",
+        "name": "Assault Cuirass",
+        "cost": 5125,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Team armor and attack speed boost for sustained fights."
+      },
+      {
+        "id": "refresher",
+        "name": "Refresher Orb",
+        "cost": 4800,
+        "phase": "Late",
+        "priority": "Luxury",
+        "description": "Reset all cooldowns for extended fights."
+      }
+    ],
+    "playstyle": {
+      "dos": [
+        "Use your mana for maximum value.",
+        "Position for maximum team utility.",
+        "Stay close to your team for protection."
+      ],
+      "donts": [
+        "Don't waste mana on unnecessary casts.",
+        "Don't overextend without your team."
+      ],
+      "tips": [
+        "Mana is your life.",
+        "Position for maximum value."
+      ]
+    },
+    "gameplan": {
+      "early": "Farm and secure your mana pool. Use your skills to pressure isolated enemies.",
+      "mid": "With Blink and Orchid, become a major ganking threat. Initiate on isolated heroes.",
+      "late": "With Mekansm and Refresher, become an unkillable support."
+    }
   }
 ]

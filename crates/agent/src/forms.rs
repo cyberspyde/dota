@@ -208,12 +208,11 @@ pub fn look_more(ui: &mut egui::Ui, t: &Theme, cfg: &mut Config, screen_w: f32) 
         cfg.overlay.density = if dens == 1 { "compact".into() } else { "detailed".into() };
         changed = true;
     }
-    ui.label(RichText::new("Position").color(t.muted).size(12.0));
+    ui.label(RichText::new("Position — drag the overlay in Move mode to place it anywhere").color(t.muted).size(12.0));
     let w = cfg.overlay.width() * cfg.overlay.scale;
     let mut side = usize::from(cfg.overlay.x + w / 2.0 > screen_w / 2.0);
-    if segmented(ui, t, &mut side, &["Left side", "Right side"]) {
+    if segmented(ui, t, &mut side, &["Left edge", "Right edge"]) {
         cfg.overlay.x = if side == 0 { 12.0 } else { screen_w - w - 12.0 };
-        cfg.overlay.y = 160.0;
         changed = true;
     }
     ui.label(RichText::new(format!("Background opacity {}%", (cfg.overlay.opacity * 100.0).round())).color(t.muted).size(12.0));
@@ -228,17 +227,28 @@ pub fn panels(ui: &mut egui::Ui, t: &Theme, cfg: &mut Config) -> bool {
     changed |= toggle(ui, t, &mut cfg.overlay.show_build, "Next-item help for your hero");
     changed |= toggle(ui, t, &mut cfg.overlay.show_tips, "Game-plan tips under the next item");
     changed |= toggle(ui, t, &mut cfg.overlay.show_radar, "Mini radar");
-    changed |= toggle(ui, t, &mut cfg.overlay.show_enemy, "Enemy intel (from the in-game bridge)");
+    changed |= toggle(ui, t, &mut cfg.overlay.show_enemy, "Enemy examples in the simulator");
+    changed |= toggle(ui, t, &mut cfg.overlay.show_enemy_wards, "Enemy ward count in the summary line");
     changed |= toggle(ui, t, &mut cfg.overlay.show_notes, "Tips from the team site");
+    changed |= {
+        let mut on = cfg.overlay.voice_enabled;
+        let c = toggle(ui, t, &mut on, "Voice callouts (English)");
+        if c {
+            cfg.overlay.voice_enabled = on;
+            crate::voice::set_enabled(on);
+        }
+        c
+    };
     changed
 }
 
 /// One row per hotkey: modifier switches and a key picker.
 pub fn hotkeys(ui: &mut egui::Ui, t: &Theme, h: &mut HotkeyConfig) -> bool {
     let mut changed = false;
-    let rows: [(&str, &mut String); 9] = [
+    let rows = [
         ("Open this menu", &mut h.menu),
-        ("Hide / show overlay", &mut h.toggle),
+        ("Hold to show team board", &mut h.hold_board),
+        ("Hide / show team board", &mut h.toggle),
         ("Move overlay", &mut h.edit_mode),
         ("Callout: need help", &mut h.help),
         ("Callout: group up", &mut h.group),
@@ -377,4 +387,16 @@ pub fn screen_height() -> f32 {
         }
     }
     1080.0
+}
+
+pub fn edition(ui: &mut egui::Ui, theme: &Theme, cfg: &mut Config) {
+    ui.horizontal(|ui| {
+        ui.selectable_value(&mut cfg.host_lan, false, "Join a team");
+        ui.selectable_value(&mut cfg.host_lan, true, "Host on LAN");
+    });
+    if cfg.host_lan {
+        hint(ui, theme, "Teammates on your LAN enter your IP address with port 4747. Share only the team key for this room.");
+    }
+    toggle(ui, theme, &mut cfg.experimental, "Experimental coaching cues");
+    let _ = ui.button("Open offline simulator").clicked() && crate::updater::open_simulator();
 }

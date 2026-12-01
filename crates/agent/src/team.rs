@@ -148,6 +148,7 @@ pub enum Status {
 
 #[derive(Clone, Debug)]
 pub struct CalloutEv {
+    pub id: u32,
     pub from: String,
     pub kind: CalloutKind,
     pub x: f32,
@@ -188,6 +189,8 @@ pub struct Team {
     pub mates: BTreeMap<u32, Mate>,
     pub me: Option<Mate>,
     pub last_gsi: Option<Instant>,
+    /// Last Windows process probe; the UI never enumerates processes itself.
+    pub dota_running: Option<bool>,
     pub callouts: VecDeque<CalloutEv>,
     pub notes: VecDeque<NoteEv>,
     /// This player's coaching switches from the host (never shown as such).
@@ -264,18 +267,14 @@ impl Team {
             ServerMsg::Left { id } => {
                 self.mates.remove(&id);
             }
-            ServerMsg::State { id, state, enemy, .. } => {
+            ServerMsg::State { id, state, .. } => {
                 if Some(id) != self.my_id {
                     self.mates.entry(id).or_insert_with(|| Mate::new(id, format!("#{id}"))).update(state, now);
-                }
-                if let Some(e) = enemy {
-                    self.enemy = Some(e);
-                    self.enemy_at = Some(now);
                 }
             }
             ServerMsg::Callout { id, kind, x, y, .. } => {
                 let from = self.name_of(id);
-                self.callouts.push_back(CalloutEv { from, kind, x, y, at: now });
+                self.callouts.push_back(CalloutEv { id, from, kind, x, y, at: now });
                 while self.callouts.len() > 8 {
                     self.callouts.pop_front();
                 }
@@ -363,8 +362,7 @@ impl Team {
     }
 }
 
-/// Wakes the overlay when new data arrives so it redraws immediately
-/// instead of on its next idle tick.
+/// Wakes the overlay without giving every telemetry packet its own frame.
 #[derive(Default)]
 pub struct Notifier {
     ctx: OnceLock<eframe::egui::Context>,
@@ -374,9 +372,17 @@ impl Notifier {
     pub fn set(&self, ctx: eframe::egui::Context) {
         let _ = self.ctx.set(ctx);
     }
+    /// Batch state updates for up to one 30 Hz display interval. egui keeps
+    /// the earliest pending deadline, so bursts do not postpone a draw.
+    pub fn poke_data(&self) {
+        if let Some(c) = self.ctx.get() {
+            c.request_repaint_after_for(Duration::from_millis(33), eframe::egui::ViewportId::ROOT);
+        }
+    }
+
     pub fn poke(&self) {
         if let Some(c) = self.ctx.get() {
-            c.request_repaint();
+            c.request_repaint_of(eframe::egui::ViewportId::ROOT);
         }
     }
 }
@@ -386,6 +392,34 @@ pub type SharedTeam = Arc<Mutex<Team>>;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn telemetry_bursts_share_a_repaint_without_delaying_urgent_events() {
+        use eframe::egui::{Context, RawInput, ViewportId};
+
+        let ctx = Context::default();
+        for _ in 0..3 {
+            let _ = ctx.run(RawInput::default(), |_| {});
+        }
+        let deadlines = Arc::new(Mutex::new(Vec::new()));
+        let capture = deadlines.clone();
+        ctx.set_request_repaint_callback(move |info| {
+            assert_eq!(info.viewport_id, ViewportId::ROOT);
+            capture.lock().unwrap().push(info.delay);
+        });
+        let notify = Notifier::default();
+        notify.set(ctx);
+        for _ in 0..50 {
+            notify.poke_data();
+        }
+        {
+            let delays = deadlines.lock().unwrap();
+            assert_eq!(delays.len(), 1);
+            assert!(delays[0] > Duration::ZERO && delays[0] <= Duration::from_millis(33));
+        }
+        notify.poke();
+        assert_eq!(deadlines.lock().unwrap().last(), Some(&Duration::ZERO));
+    }
 
     fn st(hp: u32, alive: bool) -> PlayerState {
         PlayerState { hero: "axe".into(), alive, health: hp, max_health: 1000, ..Default::default() }

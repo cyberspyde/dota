@@ -90,9 +90,16 @@ nav.main a:hover, nav.main a.on { color: var(--text); background: rgba(255,255,2
 .grad { background: linear-gradient(120deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ctas { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .dlmeta { font-size: 13px; color: var(--muted); margin-top: 12px; }
-.shot { padding: 14px; position: relative; }
-.shot img { width: 100%; display: block; border-radius: 10px; }
-.shot .tag { position: absolute; top: -12px; right: 18px; }
+.key-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 13px; margin: 4px 0 18px; }
+.key-cta .btn { border-color: var(--line-hi); }
+.key-cta p { margin: 0; }
+.keybox .key-cta { margin: 6px 0 0; }
+.product-preview { min-width: 0; display: grid; gap: 13px; align-content: center; }
+.preview-label { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+.preview-card { margin: 0; padding: 12px; min-width: 0; }
+.preview-card figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; margin: 0 2px 9px; color: var(--text2); font-size: 12px; }
+.preview-card figcaption b { color: var(--text); font-size: 14px; }
+.preview-card img { width: 100%; height: auto; display: block; }
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 20px 0 30px; }
 .feature { padding: 22px; }
 .feature .ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 14px;
@@ -255,6 +262,7 @@ details summary { cursor: pointer; color: var(--text2); font-size: 13px; margin-
 "use strict";
 const $ = (id) => document.getElementById(id);
 const app = $("app");
+const TEAM_KEY_TELEGRAM = "https://t.me/cyberspyde_admin?text=Hi!%20I%27d%20like%20a%20CYBERSPYDE%20Dota%20team%20key%20for%20my%20stack.%20How%20much%20is%20it%2C%20and%20how%20do%20we%20get%20started%3F";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const mmss = (s) => `${s < 0 ? "-" : ""}${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, "0")}`;
 const km = (d) => `${(d / 1000).toFixed(1)}k`;
@@ -314,7 +322,9 @@ function needKey(next) {
     <p class="text2 small">Live view, match history and post-game reports are for the team only. Enter the team key from your host.</p>
     <form id="kf"><input id="ki" type="password" placeholder="Team key" autocomplete="off" autofocus>
     <button class="btn primary" style="width:100%;justify-content:center">Enter</button></form>
-    <p id="kerr" class="small" style="color:var(--bad);min-height:20px"></p></div></div>`;
+    <p id="kerr" class="small" style="color:var(--bad);min-height:20px"></p>
+    <div class="key-cta"><a class="btn small" href="${TEAM_KEY_TELEGRAM}" target="_blank" rel="noopener noreferrer">Need a key? Ask on Telegram</a></div>
+    </div></div>`;
   $("kf").onsubmit = async (e) => {
     e.preventDefault();
     setKey($("ki").value);
@@ -328,36 +338,68 @@ async function home() {
   app.innerHTML = `<div class="wrap">
   <section class="hero">
     <div>
-      <div class="kicker">Dota 2 &middot; for five friends</div>
-      <h1>Play like a five-stack that <span class="grad">actually talks.</span></h1>
-      <p class="lead">A small overlay that shows your teammates' HP, ultimates, TPs and key items in real time, warns you when someone is ganked, and after every game shows in plain words how each of you helped the team, and where it went wrong.</p>
+      <div class="kicker">Dota 2 &middot; built for your stack</div>
+      <h1>Play better Dota. <span class="grad">Together.</span></h1>
+      <p class="lead">See who can join the fight, warn your teammates before a pickoff, and review what your stack can do differently next game. CYBERSPYDE puts team status and quick callouts in one Windows overlay.</p>
+      <div class="key-cta">
+        <a class="btn primary" id="team-key-telegram" href="${TEAM_KEY_TELEGRAM}" target="_blank" rel="noopener noreferrer">Need a key? Ask on Telegram</a>
+        <p class="small muted">Ask <strong>@cyberspyde_admin</strong> about pricing and team access.</p>
+      </div>
       <div class="ctas">
-        <a class="btn primary" id="dl" href="/download/cyberspyde-agent.exe">Download for Windows</a>
+        <a class="btn primary" id="dl-windows" href="/download/cyberspyde-agent.exe">Download for Windows</a>
         <a class="btn" href="#/live">Team area</a>
       </div>
-      <div class="dlmeta" id="dlmeta">One program, nothing to install. Windows 10 / 11.</div>
+      <div class="dlmeta" id="meta-windows">Windows 10 / 11. Choose how you use Team Link in Setup.</div>
     </div>
-    <div class="shot glass"><span class="pill acc tag">in-game overlay</span><img src="/assets/overlay.png" alt="The overlay showing four teammates with health, ultimate and TP status" onerror="this.parentNode.style.display='none'"></div>
+    <div class="product-preview" aria-label="Team Link feature previews">
+      <div class="preview-label"><span class="pill acc">Team Link in action</span><span>Illustrated previews · sample data</span></div>
+      <figure class="preview-card glass">
+        <figcaption><b>During the match</b><span>Spot trouble. See who's ready.</span></figcaption>
+        <img src="/assets/team-overlay-preview-v2.svg" width="640" height="375" fetchpriority="high" alt="Team overlay preview: a teammate is under attack, with health, ultimate, teleport and item status for each player.">
+      </figure>
+      <figure class="preview-card glass">
+        <figcaption><b>After the match</b><span>Review one play with the AI coach.</span></figcaption>
+        <img src="/assets/ai-coach-preview-v2.svg" width="640" height="370" alt="Post-game AI coach preview: a match result, fights joined, and a timed suggestion for improving the next rotation.">
+      </figure>
+    </div>
   </section>
   <section class="features">
-    <div class="feature glass"><div class="ico">01</div><h3>Live team link</h3><p>Everyone's own game data goes to the team server and on to the others in milliseconds, even when you're in different countries.</p></div>
-    <div class="feature glass"><div class="ico">02</div><h3>Alerts that matter</h3><p>"Azim under attack, 2.1k away, TP ready." Fight banners, retreat calls, ward and buyback reminders tuned to each player.</p></div>
-    <div class="feature glass"><div class="ico">03</div><h3>Post-game truth</h3><p>Not damage or KDA; Dota already shows those. Fights joined or skipped, help calls answered, deaths alone, gold left unspent, plus an AI coach's review.</p></div>
+    <div class="feature glass"><div class="ico">01</div><h3>Take fights together</h3><p>Check teammates' HP, ultimates, TPs and key item cooldowns before calling a fight. See who's ready to back you up.</p></div>
+    <div class="feature glass"><div class="ico">02</div><h3>Make the next call clear</h3><p>Send a quick help or retreat call without typing. The overlay flags teammates taking heavy damage so you can decide whether to TP in or back off.</p></div>
+    <div class="feature glass"><div class="ico">03</div><h3>Find one thing to fix</h3><p>Use the post-game report and AI coach to review a missed rotation, a help call, or a key item left unused. Team fight insights need at least two teammates running the app.</p></div>
   </section>
-  <h2 class="display" style="margin-top:30px">Set up in a minute</h2>
+  <h2 class="display" style="margin-top:30px">Try a match scenario</h2>
+  <p class="muted">These examples follow the desktop demo's repeating 20-second match simulation. Open a moment to see what to look for.</p>
+  <section class="steps">
+    <details class="step glass"><summary><b>0–3s · A teammate needs help</b></summary><p>Faceless Void loses health away from the group and calls for help. Check his position and your TP before deciding whether you can reach him.</p></details>
+    <details class="step glass"><summary><b>6–10s · A fight opens up</b></summary><p>Juggernaut and Lina move close to your Abaddon. Compare their health and ultimate readiness while they are in range to join you.</p></details>
+    <details class="step glass"><summary><b>12–14s · The call changes</b></summary><p>Juggernaut sends a note about grouping after BKB. At 14 seconds he calls retreat as your side takes damage. Watch for the change from a planned move to an immediate call.</p></details>
+  </section>
+  <p class="muted">To try these moments in the updated Windows app, run <code>cyberspyde-agent.exe --scenario-demo</code>. You can use it with Dota closed and your team relay disconnected.</p>
+  <h2 class="display" style="margin-top:30px">Set up with your team</h2>
   <section class="steps">
     <div class="step glass"><div class="n">1</div><h3>Run the program</h3><p>Type your name and the team key. Pick a look and where the overlay sits.</p></div>
     <div class="step glass"><div class="n">2</div><h3>Tell Dota about it</h3><p>Add <code>-gamestateintegration</code> to Dota 2's launch options in Steam, and use <b>Borderless window</b>.</p></div>
     <div class="step glass"><div class="n">3</div><h3>Play</h3><p><kbd>Num *</kbd> opens the menu, <kbd>Num .</kbd> hides the overlay, <kbd>Num 1-6</kbd> send callouts.</p></div>
   </section></div>`;
-  try {
-    const info = await (await fetch("/api/info")).json();
-    if (info.available) {
-      $("dlmeta").textContent = `Version ${info.version || "latest"} · ${(info.size / 1048576).toFixed(1)} MB · Windows 10 / 11 · nothing to install`;
-    } else {
-      $("dl").setAttribute("disabled", ""); $("dl").removeAttribute("href"); $("dl").textContent = "Download coming soon";
-    }
-  } catch (e) {}
+  async function showDownload(id, path, label) {
+    const button = $(id);
+    const meta = $("meta-" + id.slice(3));
+    try {
+      const response = await fetch(path, {cache:"no-store"});
+      if (!response.ok) throw new Error("Download metadata unavailable");
+      const info = await response.json();
+      if (info.available) {
+        const size = (info.size / 1048576).toFixed(1);
+        meta.textContent += ` Version ${info.version || "latest"} · ${size} MB.`;
+      } else {
+        button.removeAttribute("href");
+        button.setAttribute("aria-disabled", "true");
+        button.textContent = label + " not available";
+      }
+    } catch (e) {}
+  }
+  await showDownload("dl-windows", "/api/info", "Windows download");
 }
 
 // ---------------------------------------------------------------- live

@@ -29,13 +29,14 @@ fn f(v: &Value) -> f32 {
 
 fn item(v: &Value) -> Option<Item> {
     let name = v.get("name")?.as_str()?;
+    let cooldown = u32::try_from(v.get("cooldown")?.as_u64()?).ok()?;
     if name == "empty" || name.is_empty() {
         return None;
     }
     Some(Item {
         name: name.strip_prefix("item_").unwrap_or(name).to_string(),
         charges: v.get("charges").and_then(|c| c.as_f64()).map(|c| c as u32),
-        cooldown: u(&v["cooldown"]),
+        cooldown,
     })
 }
 
@@ -60,8 +61,10 @@ fn hero(v: &Value) -> Option<EnemyHero> {
         items,
         ult_cooldown: i(&v["ult_cooldown"]),
         magic_immune: b(&v["magic_immune"]),
-        smoked: b(&v["smoked"]),
+        smoked: false,
         stunned: b(&v["stunned"]),
+        has_sentry: b(&v["has_sentry"]),
+        has_dust: b(&v["has_dust"]),
     })
 }
 
@@ -87,7 +90,7 @@ fn rune(v: &Value) -> Option<Rune> {
 pub fn parse(v: &Value) -> Parsed {
     let mut info = EnemyInfo::default();
     info.clock = i(&v["clock"]);
-    info.captured_ms = u(&v["captured_ms"]).max(1) as u64;
+    info.captured_ms = v["captured_ms"].as_u64().unwrap_or_default();
     if let Some(arr) = v.get("heroes").and_then(|a| a.as_array()) {
         info.heroes = arr.iter().filter_map(hero).collect();
     }
@@ -138,7 +141,7 @@ mod tests {
     #[test]
     fn parses_snapshot() {
         let v: Value = serde_json::from_str(SAMPLE).unwrap();
-        let Parsed::Info(info) = parse(&v) else { panic!() };
+        let Parsed::Info(info) = parse(&v);
         assert_eq!(info.clock, 610);
         assert_eq!(info.heroes.len(), 1);
         assert_eq!(info.heroes[0].hero, "npc_dota_hero_lich");
@@ -155,7 +158,7 @@ mod tests {
     #[test]
     fn empty_snapshot_is_ok() {
         let v: Value = serde_json::from_str(r#"{}"#).unwrap();
-        let Parsed::Info(info) = parse(&v) else { panic!() };
+        let Parsed::Info(info) = parse(&v);
         assert!(info.heroes.is_empty());
         assert_eq!(info.clock, 0);
     }

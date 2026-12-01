@@ -8,13 +8,13 @@ A team coordination tool for a 5-stack. Each player shares **their own** game st
 - **Callouts on hotkeys**: help, group up, retreat, careful, on my way, Roshan.
 - **A build helper for your hero**: next item and gold still needed, skill-order reminders, game-plan tips. It comes from the old CYBERSPYDE build database, plus builds your pro friend writes **once** instead of explaining them every game.
 - **A team summary line**: how many ultimates and TPs are ready right now, who is dead, observer wards on the team.
-- **Enemy intel** (when one teammate runs the optional in-game bridge): the enemy draft, who is dead, ultimate and key-item status, enemy ward spots, Roshan and rune state — the same picture on everyone's overlay.
+- **Enemy observation demo**: compare role-specific enemy item and ward cues in the offline simulator.
 - **An in-game menu** (Numpad *): name, key, server, five themes (Glass, Midnight, Ember, Neon, Frost), size, detailed or compact rows, what to show, and every hotkey.
 - **The team site** at [dota.cyberspyde.uz](https://dota.cyberspyde.uz): download, live view of everyone, match history, and a **post-game report** for every game.
 
 ![Overlay](docs/screenshots/overlay.png)
 
-A real capture of `cyberspyde-agent --demo` (placeholder names). Each player has two lines: status dot (green ok, amber low, red under attack), name, hero and level, `ULT` (green ready, grey with seconds left), `TP` (green ready, grey cooldown, red none); then HP with a thin mana line, observer wards carried (`W2`) and up to three fight-changing items. A dead player shows the respawn time and whether buyback is possible.
+A capture of the overlay with sample teammates. Each player has two lines: status dot (green ok, amber low, red under attack), name, hero and level, `ULT` (green ready, grey with seconds left), `TP` (green ready, grey cooldown, red none); then HP with a thin mana line, observer wards carried (`W2`) and up to three fight-changing items. A dead player shows the respawn time and whether buyback is possible.
 
 ## Post-game report
 
@@ -57,12 +57,12 @@ How the team's state is read: allies taking burst damage with another ally withi
 
 The core tool uses only Valve's official **Game State Integration (GSI)**. In player mode, Dota sends each player only their own hero, items and abilities. Sharing that with your own team is the same as reading it out on voice chat, just faster and without the shouting. It never reads game memory or injects anything, and the teammate rows show **nothing about enemies**. Spectator/observer feeds are explicitly ignored (`gsi.rs`).
 
-The optional **enemy intel** is a separate, clearly-labelled section. One teammate runs a small in-game bridge (a Lua script that runs inside Dota 2); it reads the enemy team, wards, Roshan, runes and the enemy courier and POSTs a snapshot to that teammate's agent over localhost. The agent shares it with the rest of the team, so everyone sees the same picture. It is off until you drop the bridge into your Dota 2 scripts folder, and it is a per-team decision — the overlay shows it in its own "ENEMY" block so nobody mistakes it for their own GSI data.
+The legacy enemy bridge does not verify whether the player saw an enemy entity. This build rejects its live snapshots and uses staged enemy observations in the simulator.
 
 ## How it works
 
 ```
-Dota 2 ──GSI (HTTP POST, localhost, ≤50 ms)──▶ cyberspyde-agent ──WebSocket──▶ cyberspyde-relay ──▶ 4 teammates' agents
+Dota 2 ──GSI (HTTP POST, localhost, 10 updates/s max)──▶ cyberspyde-agent ──WebSocket──▶ cyberspyde-relay ──▶ 4 teammates' agents
      └──in-game enemy bridge (optional, localhost)──▶     │                                    └──▶ team board (browser)
                                                     └─ overlay (transparent, click-through, always on top)
 ```
@@ -71,7 +71,7 @@ Dota 2 ──GSI (HTTP POST, localhost, ≤50 ms)──▶ cyberspyde-agent ─�
 |---|---|---|
 | `crates/protocol` | – | Shared JSON message types, hero/item names |
 | `crates/relay` | `cyberspyde-relay` | Team server: fans each player's state out to everyone else; records matches, analyses them, serves the site |
-| `crates/agent` | `cyberspyde-agent` | The one program players run: GSI receiver, enemy-intel receiver, relay client, overlay, menu, build helper |
+| `crates/agent` | `cyberspyde-agent` | One Windows executable. GSI receiver, relay client, overlay, menu, build helper and optional LAN host |
 | `crates/sim` | `cyberspyde-sim` | Developer tool, not shipped: latency test with N fake players, and `--script`, a 40-minute scripted match for testing the report |
 | `legacy-helper/` | – | The old CYBERSPYDE Dota helper (React + Netlify + Supabase), imported from [github.com/cyberspyde/dota](https://github.com/cyberspyde/dota) at commit `9c92436`. Its `build_data_final.json` is compiled into the agent |
 
@@ -79,7 +79,7 @@ Dota 2 ──GSI (HTTP POST, localhost, ≤50 ms)──▶ cyberspyde-agent ─�
 
 Every step is event-driven: nothing is batched and nothing runs on a fixed tick.
 
-1. Dota posts within 50 ms of a change (`throttle 0.05`, `buffer 0`).
+1. Dota can post up to 10 times per second (`throttle 0.10`, `buffer 0`).
 2. The agent forwards the newest state immediately. If updates pile up while a send is in flight, only the latest goes.
 3. The relay serializes each update once and pushes it to every member's queue. Sockets use `TCP_NODELAY`.
 4. The receiving overlay repaints as soon as the frame lands.
@@ -105,23 +105,37 @@ Rust with the GNU toolchain, plus MinGW-w64 (WinLibs) for the linker. No Visual 
 .\build.ps1 -Test
 ```
 
-`dist\` gets two programs: `cyberspyde-agent.exe` is the only one players need (the site offers it for download), and `cyberspyde-relay.exe` runs on the team server. `cargo build -p sim` builds the test tool when you need it.
+`dist\` gets `cyberspyde-agent.exe` and its version file. The same binary runs the desktop app or the dedicated relay.
 
 ## Running
 
 ### The relay
+
+### One Windows executable
+
+Download `cyberspyde-agent.exe`. Setup and Settings let any player join an
+existing team or host a LAN room, enable experimental coaching cues, and open
+the offline simulator. Hosting changes apply after restarting the app.
+LAN rooms use TCP port 4747 and require a team key. To join from another PC,
+enter the host's LAN IP and port. The host can keep private coaching profiles
+in `team.toml` next to its settings.
+
+For a dedicated server, run the same executable with `--relay` followed
+by the relay arguments below. Publish `cyberspyde-agent.exe` and `version.txt`
+to the server's public directory. Existing client and host updater URLs
+resolve to this same executable.
 
 The team relay runs on an always-on server at **`dota.cyberspyde.uz`**, behind a TLS reverse proxy (Caddy). Agents connect to `wss://dota.cyberspyde.uz/ws` by default, so nobody's home internet has to stay up for the others. The team board is at `https://dota.cyberspyde.uz/#key=<team-key>`.
 
 To run your own relay instead:
 
 ```powershell
-.\dist\cyberspyde-relay.exe --bind 0.0.0.0:4747 --key-file team-key.txt --team team.toml --data-dir data --public-dir public --ai codex
+.\dist\cyberspyde-agent.exe --relay --bind 0.0.0.0:4747 --key-file team-key.txt --team team.toml --data-dir data --public-dir public --ai codex
 ```
 
 - `--key-file` keeps the key out of the command line; `--key <key>` and the `RELAY_KEY` variable also work.
 - `--data-dir`: match history (one report and one raw recording per game). `cyberspyde-relay analyze <match.rec.json>` re-runs the analysis offline.
-- `--public-dir`: `cyberspyde-agent.exe` and `version.txt` for the download button (agents see "update available" when the version there is newer), plus `assets/` images for the landing page.
+- `--public-dir`: `cyberspyde-agent.exe` and `version.txt` for the Windows download and update check, plus `assets/` images for the landing page.
 - `--ai codex` (with `--codex-url`, `--codex-token-file`, `--codex-model gpt-6.2-terra`, `--codex-effort low`) uses a Codex app server for the coach; `--ai ollama --ai-url http://127.0.0.1:11434 --ai-model ...` uses a local model instead; `--ai off` switches it off. `cyberspyde-relay coach-test <match.json>` times a review.
 - `--opendota`: after each game, also fetch replay facts from OpenDota (all ten players, real team fights). Off by default.
 - `--team` is optional; without it nobody gets coaching aids. The file is re-read on every connect, so edits apply when a player reconnects.
@@ -129,19 +143,35 @@ To run your own relay instead:
 
 ### Every player: the agent
 
-1. Download `cyberspyde-agent.exe` from [dota.cyberspyde.uz](https://dota.cyberspyde.uz) and run it. The first time, setup takes three short steps: **You** (name, theme, size), **Fine-tune** (layout, side, opacity, what to show, the Dota launch option), and **Team key**. The key is checked with the server on the spot, so a typo shows up right away instead of in game. Then the overlay glides in.
+1. Download and run [Team Link for Windows](https://dota.cyberspyde.uz/download/cyberspyde-agent.exe). The first time, setup takes three short steps: **You** (name, theme, size), **Fine-tune** (layout, side, opacity, what to show, the Dota launch option), and **Team key**. The key is checked with the server on the spot, so a typo shows up right away instead of in game. Then the overlay glides in.
 
    **Updates install themselves.** On every launch the program asks the team site for its version; if a newer one is there, a small window downloads it, checks its SHA-256 against the site, swaps the program file and restarts. Menu > About > Update now does the same without waiting for a relaunch. `--no-update` turns the check off.
 
    **Your card after every game.** About a minute after a game ends, a small card slides in next to the overlay: your three most telling facts, your worst moment, and the coach's line for you (it fills in when the coach has written it). It never appears during a game. "Full report" opens that match on the site.
 
    Settings are saved in `agent.toml` next to the program. Change them any time in game with **Numpad \***. There is no console window; logs go to `agent.log` (or start with `--console`).
-   On Windows, find **CYBERSPYDE Team Link** in the notification area (check the hidden icons arrow). Right-click it for **Open settings** or **Exit app**. **Exit app** in Settings also fully stops the program; **Done** only closes Settings.
+   On Windows, find **CYBERSPYDE Team Link** in the notification area (check the hidden icons arrow). Right-click it for **Open settings**, **Show / hide team board**, or **Exit app**. **Ctrl+Alt+F10** opens Settings and **Ctrl+Alt+F9** toggles the board, even when the keyboard has no numpad. **Exit app** in Settings fully stops the program. **Done** only closes Settings.
+   To diagnose a connection without starting Dota, use **Settings → General → Copy connection diagnostics** or run the agent with `--check-connection`. The command checks the saved settings and relay sign-in as a viewer. It does not start the overlay or install GSI.
 2. The agent finds Dota through Steam and writes `game/dota/cfg/gamestate_integration/gamestate_integration_cyberspyde.cfg`.
 3. In Steam, add `-gamestateintegration` to Dota 2's launch options, then restart Dota.
 4. In Dota, set Display Mode to **Borderless window**. The overlay can't draw over exclusive fullscreen.
 
-Try it without Dota: `cyberspyde-agent.exe --demo` (your four teammates with fake game data; one keeps getting ganked).
+Try it without Dota by selecting **Open offline simulator** in Settings or running `cyberspyde-agent.exe --scenario-demo`.
+
+### Offline voice alerts on Windows
+
+Install Node.js 20 or later and run `.\scripts\kokoro\setup.ps1` once. Set
+`kokoro_dir` under `[overlay]` in the agent's `agent.toml` to the
+`scripts/kokoro` directory. An absolute TOML literal string (single
+quotes around the Windows path) or a path relative to `agent.toml` works.
+The default is a `kokoro` directory next to `agent.toml`.
+
+Enable voice alerts in the Overlay menu. The agent loads the local model
+when the overlay starts and uses British English Emma. Help cues include
+the hero and a familiar map area when coordinates are available. The agent
+prepares teammate names in the background and combines them with the cached
+Emma callouts. The worker drops expired cues. Run the client with `--voice-demo` to check playback
+with the team relay disconnected and the panel hidden.
 
 ### Hotkeys (change them in the menu)
 
@@ -169,14 +199,17 @@ The legacy database covers 62 heroes, alphabetically from Abaddon to Monkey King
 - The site's landing page and download are public; the live view, match history, reports and player stats need the team key. The site keeps the key in the browser and sends it in a request header, never in a URL query.
 - The GSI receiver listens only on `127.0.0.1` and requires the random token written into Dota's cfg.
 
-## Enemy intel (optional)
+## Team Link Simulator
 
-Want the enemy draft, items, wards, Roshan and rune state on everyone's overlay?
+Run the Windows client with `--scenario-demo` to pan around the full sample
+map, switch coaching roles, compare Detailed and Compact, and step through
+teammate health, help, wards, and observed item events. No Dota or relay session
+is required. Camera observations and enemy events in this mode are fixtures.
+Live camera detection and validation are still pending.
 
-1. Copy `scripts/enemy_bridge.lua` into your Dota 2 scripts folder (the folder where your Dota 2 Lua scripts live).
-2. Start the agent, then Dota. That's it — the bridge POSTs to `127.0.0.1:4647` (the agent's default), and the agent shares the snapshot with the team.
-
-Only one teammate needs the bridge; the others just see the "ENEMY" block. Turn it off in the menu (Numpad * → Enemy intel), or set `enemy_port = 0` in `agent.toml`.
+The legacy enemy bridge cannot attest to player visibility. It is excluded
+from live recommendations and relay forwarding. Enemy examples in the
+simulator are staged observations, including item activation and expiry.
 
 ## Not yet built
 

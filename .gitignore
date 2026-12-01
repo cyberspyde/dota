@@ -7,3 +7,8 @@ legacy-helper/.env
 # Private coaching profiles: host machine only, never commit
 team.toml
 team-key.txt
+
+# Locally provisioned Kokoro runtime assets
+/scripts/kokoro/node_modules/
+/scripts/kokoro/model/
+/scripts/kokoro/cache/

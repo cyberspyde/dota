@@ -72,6 +72,7 @@ fn hero_internal(id: &str) -> &str {
         "vengeful_spirit" => "vengefulspirit",
         "anti_mage" | "anti-mage" => "antimage",
         "treant_protector" => "treant",
+        "dark_willow" => "willow",
         other => other,
     }
 }
@@ -203,7 +204,7 @@ pub fn advise(db: &BuildDb, st: &PlayerState, mood: &str) -> Option<Advice> {
             gold_needed: 0,
             after: vec![],
             phase_tip: String::new(),
-            tip: None,
+            tip: Some(format!("No build in the database yet for {} - add one in builds.override.json", protocol::hero_display(&st.hero))),
             skill_hint,
             skills: vec![],
             author: String::new(),

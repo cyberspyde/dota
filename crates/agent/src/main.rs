@@ -10,12 +10,14 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod builds;
+mod counters;
 mod coach;
 mod config;
 mod demo;
 mod dota;
 mod forms;
 mod gsi;
+mod hotkeys;
 mod net;
 mod overlay;
 mod postgame;
@@ -23,6 +25,10 @@ mod setup;
 mod team;
 mod theme;
 mod updater;
+mod voice;
+mod visibility;
+mod scenario;
+#[cfg(test)]
 mod enemy;
 #[cfg(windows)]
 mod tray;
@@ -40,33 +46,55 @@ use tracing::{error, info, warn};
 struct Args {
     config: PathBuf,
     demo: bool,
+    offline_demo: bool,
+    voice_demo: bool,
+    scenario_demo: bool,
     headless: bool,
     no_install: bool,
     setup: bool,
     console: bool,
+    check_connection: bool,
     no_update: bool,
     /// Started by an update: wait for the previous copy to exit.
     wait_old: bool,
 }
 
 fn parse_args() -> Args {
-    let mut a = Args { config: config::default_path(), demo: false, headless: false, no_install: false, setup: false, console: false, no_update: false, wait_old: false };
+    let mut a = Args { config: config::default_path(), demo: false, offline_demo: false, voice_demo: false, scenario_demo: false, headless: false, no_install: false, setup: false, console: false, check_connection: false, no_update: false, wait_old: false };
     let mut it = std::env::args().skip(1);
     while let Some(x) = it.next() {
         match x.as_str() {
-            "--config" => a.config = PathBuf::from(it.next().expect("--config needs a path")),
+            "--config" => match it.next() {
+                Some(p) => a.config = PathBuf::from(p),
+                None => {
+                    message_box("--config needs a path. Run with --help to see the options.");
+                    std::process::exit(2);
+                }
+            },
             "--demo" => a.demo = true,
+            "--scenario-demo" => { a.demo = true; a.offline_demo = true; a.scenario_demo = true; }
+            "--voice-demo" => { a.demo = true; a.offline_demo = true; a.voice_demo = true; }
+            "--offline-demo" => { a.demo = true; a.offline_demo = true; }
             "--headless" => a.headless = true,
             "--no-install" => a.no_install = true,
             "--setup" => a.setup = true,
             "--console" => a.console = true,
+            "--check-connection" => a.check_connection = true,
+            "--version" => {
+                println!("Dota Team Link {}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
             "--no-update" => a.no_update = true,
             "--wait-old" => a.wait_old = true,
             "-h" | "--help" => {
                 show_console();
                 println!(
                     "cyberspyde-agent [--setup] [--config agent.toml] [--demo] [--headless] [--no-install] [--console]\n\
+                     --check-connection  test the saved team server and key without joining a match\n\
                      --setup       open the setup window again\n\
+                     --scenario-demo  interactive offline whole-map scenario\n\
+                     --voice-demo   start the offline help voice demo with the panel hidden\n\
+                     --offline-demo  try the overlay locally without connecting to the team relay\n\
                      --demo        fake game data, to try the overlay without Dota\n\
                      --headless    no overlay window (just share your data)\n\
                      --no-install  don't write the Dota GSI config file\n\
@@ -92,11 +120,6 @@ struct GsiCtx {
     last: Mutex<Option<PlayerState>>,
 }
 
-struct EnemyCtx {
-    team: SharedTeam,
-    notify: Arc<Notifier>,
-}
-
 async fn gsi_post(State(ctx): State<Arc<GsiCtx>>, body: Bytes) -> StatusCode {
     let v: serde_json::Value = match serde_json::from_slice(&body) {
         Ok(v) => v,
@@ -113,7 +136,7 @@ async fn gsi_post(State(ctx): State<Arc<GsiCtx>>, body: Bytes) -> StatusCode {
                 ctx.team.lock().unwrap().set_my_state(st.clone());
                 // Wakes the relay sender immediately.
                 ctx.state_tx.send_replace(Some(st));
-                ctx.notify.poke();
+                ctx.notify.poke_data();
             } else {
                 drop(last);
                 ctx.team.lock().unwrap().last_gsi = Some(std::time::Instant::now());
@@ -153,20 +176,6 @@ mod egui_icon {
     pub use eframe::egui::IconData;
 }
 
-async fn enemy_post(State(ctx): State<Arc<EnemyCtx>>, body: Bytes) -> StatusCode {
-    let v: serde_json::Value = match serde_json::from_slice(&body) {
-        Ok(v) => v,
-        Err(_) => return StatusCode::BAD_REQUEST,
-    };
-    let enemy::Parsed::Info(info) = enemy::parse(&v);
-    let mut t = ctx.team.lock().unwrap();
-    t.enemy = Some(info);
-    t.enemy_at = Some(std::time::Instant::now());
-    drop(t);
-    ctx.notify.poke();
-    StatusCode::OK
-}
-
 /// A short message for a person who started the program by double-click.
 fn message_box(text: &str) {
     #[cfg(windows)]
@@ -194,12 +203,25 @@ fn show_console() {
 /// Only one agent at a time: a second copy would fight over the Dota port.
 #[cfg(windows)]
 fn single_instance() -> bool {
-    use windows_sys::Win32::{Foundation::{GetLastError, ERROR_ALREADY_EXISTS}, System::Threading::CreateMutexW};
     let name: Vec<u16> = "Local\\cyberspyde-agent".encode_utf16().chain(std::iter::once(0)).collect();
+    claim_instance(&name)
+}
+
+#[cfg(windows)]
+fn claim_instance(name: &[u16]) -> bool {
+    use windows_sys::Win32::{Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS}, System::Threading::CreateMutexW};
     unsafe {
         let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
-        // Deliberately leaked: the mutex lives as long as the process.
-        !h.is_null() && GetLastError() != ERROR_ALREADY_EXISTS
+        if h.is_null() {
+            return false;
+        }
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            // A retry must not keep the previous process's mutex alive.
+            CloseHandle(h);
+            return false;
+        }
+        // The successful claim lives until process exit.
+        true
     }
 }
 #[cfg(not(windows))]
@@ -224,9 +246,46 @@ fn init_logging(args: &Args) {
     }
 }
 
+fn check_saved_connection(path: &std::path::Path) -> bool {
+    let result = (|| -> Result<(), String> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|err| format!("Could not read saved settings ({}). Run Setup first.", err.kind()))?;
+        let cfg: config::Config = toml::from_str(&text)
+            .map_err(|_| "Saved settings could not be read as TOML. Check agent.toml or restore your previous settings.".to_string())?;
+        if cfg.key.trim().is_empty() {
+            return Err("Team key is missing. Open Setup and enter the team key.".into());
+        }
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()
+            .map_err(|error| format!("Could not start the connection check: {error}"))?;
+        runtime.block_on(net::check_connection(cfg.connection_url(), cfg.key.trim()))
+    })();
+    match result {
+        Ok(()) => {
+            println!("Connected. The team server accepted your key.");
+            true
+        }
+        Err(error) => {
+            eprintln!("Connection check failed. {error}");
+            false
+        }
+    }
+}
+
 fn main() {
+    let mut launch = std::env::args().skip(1).peekable();
+    let legacy_service_name = std::env::current_exe().ok().is_some_and(|exe|
+        exe.file_stem().is_some_and(|name| name.eq_ignore_ascii_case("cyberspyde-relay")));
+    if legacy_service_name || launch.peek().is_some_and(|arg| arg == "--relay") {
+        if launch.peek().is_some_and(|arg| arg == "--relay") { launch.next(); }
+        tokio::runtime::Runtime::new().expect("relay runtime").block_on(relay::run_service(launch));
+        return;
+    }
     let args = parse_args();
+    if args.check_connection {
+        std::process::exit(if check_saved_connection(&args.config) { 0 } else { 1 });
+    }
     init_logging(&args);
+    info!("Dota Team Link {}", env!("CARGO_PKG_VERSION"));
     // After an update the previous copy may still be closing: give it a moment.
     let mut first = !args.demo && single_instance();
     if args.wait_old && !args.demo {
@@ -296,7 +355,7 @@ fn main() {
     let notify = Arc::new(Notifier::default());
     let (state_tx, state_rx) = watch::channel::<Option<PlayerState>>(None);
     let (out_tx, out_rx) = mpsc::channel(64);
-    let (net_tx, net_rx) = watch::channel(net::NetConfig { url: cfg.relay.clone(), key: cfg.key.clone(), name: cfg.name.clone() });
+    let (net_tx, net_rx) = watch::channel(net::NetConfig { url: cfg.connection_url().to_owned(), key: cfg.key.clone(), name: cfg.name.clone() });
 
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -304,18 +363,44 @@ fn main() {
         .build()
         .expect("tokio runtime");
 
+    if cfg.host_lan && !args.demo {
+        if cfg.key.chars().count() < 6 {
+            message_box("Hosting a team needs a key of at least 6 characters. Run Setup again.");
+            return;
+        }
+        let room = args.config.parent().unwrap_or_else(|| std::path::Path::new(".")).to_owned();
+        match rt.block_on(async { tokio::net::TcpListener::bind("0.0.0.0:4747").await }) {
+            Ok(listener) => {
+                let key = cfg.key.clone();
+                rt.spawn(async move {
+                    if let Err(error) = relay::run_local(listener, key, room).await {
+                        error!("Local relay stopped: {error}");
+                    }
+                });
+            }
+            Err(error) => {
+                message_box(&format!("Could not start the LAN relay on port 4747. {error}"));
+                return;
+            }
+        }
+    }
+
     {
         let (team, notify, cfg) = (team.clone(), notify.clone(), cfg.clone());
         let demo = args.demo;
+        let scenario_demo = args.scenario_demo;
+        let offline_demo = args.offline_demo || (demo && cfg.key.is_empty());
         rt.spawn(async move {
             if demo {
-                if cfg.key.is_empty() {
+                if offline_demo {
                     // Offline demo: look connected so the overlay shows as in a game.
                     let mut t = team.lock().unwrap();
                     t.connected = true;
                     t.rtt_ms = Some(31.0);
                 }
-                tokio::spawn(demo::run(team.clone(), notify.clone(), state_tx));
+                if !scenario_demo {
+                    tokio::spawn(demo::run(team.clone(), notify.clone(), state_tx));
+                }
             } else {
                 let ctx = Arc::new(GsiCtx {
                     token: cfg.gsi_token.clone(),
@@ -337,26 +422,30 @@ fn main() {
                     }
                     Err(e) => error!("cannot listen on {addr}: {e} (is another agent running?)"),
                 }
-                if cfg.enemy_port != 0 {
-                    let ectx = Arc::new(EnemyCtx { team: team.clone(), notify: notify.clone() });
-                    let eapp = Router::new().route("/", post(enemy_post)).with_state(ectx);
-                    let eaddr = std::net::SocketAddr::from(([127, 0, 0, 1], cfg.enemy_port));
-                    match tokio::net::TcpListener::bind(eaddr).await {
-                        Ok(l) => {
-                            info!("listening for enemy intel on http://{eaddr}/");
-                            tokio::spawn(async move {
-                                if let Err(e) = axum::serve(l, eapp).await {
-                                    error!("enemy intel server stopped: {e}");
-                                }
-                            });
-                        }
-                        Err(e) => warn!("enemy intel port {eaddr}: {e} (enemy intel off)"),
-                    }
-                }
+
             }
             // Demo without a key stays offline; otherwise connect (the menu can set a key later).
-            if !(demo && cfg.key.is_empty()) {
+            if !offline_demo {
                 net::run(net_rx, team, notify, state_rx, out_rx).await;
+            }
+        });
+    }
+
+    if !args.demo && !args.headless && cfg.overlay.enabled && cfg!(windows) {
+        let (team, notify) = (team.clone(), notify.clone());
+        rt.spawn(async move {
+            use std::time::Duration;
+            let mut tick = tokio::time::interval(Duration::from_secs(1));
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tick.tick().await;
+                let Ok(running) = tokio::task::spawn_blocking(dota::is_running).await else { break };
+                let mut tm = team.lock().unwrap();
+                if tm.dota_running != running {
+                    tm.dota_running = running;
+                    drop(tm);
+                    notify.poke();
+                }
             }
         });
     }
@@ -366,7 +455,7 @@ fn main() {
         rt.block_on(async {
             let _ = tokio::signal::ctrl_c().await;
         });
-    } else if let Err(e) = overlay::run(cfg, args.config, team, notify, out_tx, net_tx, db, !args.demo) {
+    } else if let Err(e) = overlay::run(cfg, args.config, team, notify, out_tx, net_tx, db, !args.demo, args.voice_demo, args.scenario_demo) {
         error!("overlay failed: {e}");
         message_box(&format!("The overlay could not start:\n{e}"));
     }
@@ -380,6 +469,19 @@ fn shutdown_runtime(rt: tokio::runtime::Runtime) {
 
 #[cfg(test)]
 mod lifecycle_tests {
+    #[cfg(windows)]
+    #[test]
+    fn failed_instance_claim_does_not_block_restart_after_previous_owner_leaves() {
+        use windows_sys::Win32::{Foundation::CloseHandle, System::Threading::CreateMutexW};
+        let name: Vec<u16> = format!("Local\\cyberspyde-agent-restart-test-{}", std::process::id())
+            .encode_utf16().chain(std::iter::once(0)).collect();
+        let previous = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+        assert!(!previous.is_null());
+        assert!(!super::claim_instance(&name));
+        unsafe { CloseHandle(previous); }
+        assert!(super::claim_instance(&name));
+    }
+
     #[test]
     fn shutdown_releases_local_listener_even_when_idle() {
         let rt = tokio::runtime::Runtime::new().unwrap();

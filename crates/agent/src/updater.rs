@@ -25,6 +25,10 @@ pub struct Info {
     pub size: u64,
 }
 
+pub fn download_url(relay: &str) -> String {
+    format!("{}{}", site_url(relay), protocol::AGENT_DOWNLOAD_PATH)
+}
+
 /// "0.2.10" > "0.2.9"
 pub fn newer(remote: &str, local: &str) -> bool {
     fn parse(v: &str) -> Vec<u32> {
@@ -66,7 +70,7 @@ fn client() -> Result<reqwest::Client, String> {
 /// What the site offers, if it is newer than this program.
 pub fn check(relay: &str) -> Option<Info> {
     let rt = runtime()?;
-    let url = format!("{}/api/info", site_url(relay));
+    let url = format!("{}{}", site_url(relay), protocol::AGENT_INFO_PATH);
     let info: Info = rt
         .block_on(async {
             let c = client().ok()?;
@@ -88,7 +92,7 @@ enum Stage {
 async fn download_and_install(relay: String, info: Info, stage: Arc<Mutex<Stage>>, ctx: egui::Context) -> Result<(), String> {
     use futures_util::StreamExt;
     use sha2::Digest;
-    let url = format!("{}/download/cyberspyde-agent.exe", site_url(&relay));
+    let url = download_url(&relay);
     let res = client()?.get(&url).send().await.map_err(|e| format!("download failed: {e}"))?;
     if !res.status().is_success() {
         return Err(format!("download failed: {}", res.status()));
@@ -264,6 +268,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn update_uses_single_download() {
+        assert_eq!(download_url("wss://dota.cyberspyde.uz/ws"),
+                   "https://dota.cyberspyde.uz/download/cyberspyde-agent.exe");
+    }
+
+    #[test]
     fn version_order() {
         assert!(newer("0.2.10", "0.2.9"));
         assert!(newer("0.3.0", "0.2.9"));
@@ -275,5 +285,16 @@ mod tests {
     #[test]
     fn dev_builds_never_update() {
         assert!(dev_build(Path::new(r"D:\x\target\release\cyberspyde-agent.exe")));
+    }
+}
+
+pub fn open_simulator() -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    match std::process::Command::new(exe).arg("--scenario-demo").spawn() {
+        Ok(_) => true,
+        Err(error) => {
+            tracing::warn!("could not open the simulator: {error}");
+            false
+        }
     }
 }

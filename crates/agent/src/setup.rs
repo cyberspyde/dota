@@ -10,44 +10,76 @@
 
 use crate::{config::Config, forms, theme, theme::Theme};
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
-use futures_util::{SinkExt, StreamExt};
-use protocol::{ClientMsg, Role, ServerMsg, PROTOCOL_VERSION};
 use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
-/// What people type -> relay URL.
-/// - a domain ("dota.cyberspyde.uz") -> wss://domain/ws (public, TLS edge)
-/// - an IP, localhost or host:port -> ws://host:4747/ws (LAN or test relay)
-/// - full ws:// or wss:// URLs pass through.
+/// Normalize a team website address, LAN host or existing WebSocket URL.
 pub fn relay_url(input: &str) -> String {
-    let s = input.trim().trim_end_matches('/');
-    if s.starts_with("ws://") || s.starts_with("wss://") {
-        return s.to_string();
+    let input = input.trim();
+    if input.is_empty() {
+        return String::new();
     }
-    let host = s.strip_prefix("http://").or_else(|| s.strip_prefix("https://")).unwrap_or(s);
-    let is_ip = host.parse::<std::net::IpAddr>().is_ok();
-    if host.contains(':') {
-        format!("ws://{host}/ws")
-    } else if is_ip || host == "localhost" {
-        format!("ws://{host}:4747/ws")
+    let (scheme, address) = if let Some((scheme, address)) = input.split_once("://") {
+        if !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https" | "ws" | "wss") {
+            return input.to_string();
+        }
+        (scheme.to_ascii_lowercase(), address.to_string())
+    } else if input.parse::<std::net::Ipv6Addr>().is_ok() {
+        ("http".into(), format!("[{input}]"))
     } else {
-        format!("wss://{host}/ws")
+        let authority = input.split(['/', '?', '#']).next().unwrap_or(input);
+        let plain = authority == "localhost"
+            || authority.starts_with('[')
+            || authority.parse::<std::net::Ipv4Addr>().is_ok()
+            || authority.rsplit_once(':').is_some_and(|(_, port)| port != "443");
+        (if plain { "http" } else { "https" }.into(), input.to_string())
+    };
+    let secure = matches!(scheme.as_str(), "https" | "wss");
+    let ws_scheme = if secure { "wss" } else { "ws" };
+    let Ok(mut url) = reqwest::Url::parse(&format!("{ws_scheme}://{address}")) else {
+        return input.to_string();
+    };
+    let authority = address.split(['/', '?', '#']).next().unwrap_or(&address);
+    let explicit_port = if let Some(ipv6) = authority.strip_prefix('[') {
+        ipv6.split_once(']').is_some_and(|(_, tail)| tail.starts_with(':'))
+    } else {
+        authority.contains(':')
+    };
+    let local_host = url.host_str().is_some_and(|host| {
+        host == "localhost" || host.trim_matches(['[', ']']).parse::<std::net::IpAddr>().is_ok()
+    });
+    if scheme != "ws" && !secure && !explicit_port && local_host {
+        let _ = url.set_port(Some(4747));
     }
+    if url.path() == "/" || url.path() == "/ws/" {
+        url.set_path("/ws");
+    }
+    url.to_string()
 }
 
-/// Host part of a relay URL, for showing as the current server.
+/// Short address for the settings editor when it round-trips to the same URL.
 pub fn relay_host(url: &str) -> String {
-    let s = url.trim_start_matches("ws://").trim_start_matches("wss://");
-    let s = s.trim_end_matches("/ws");
-    s.strip_suffix(":4747").unwrap_or(s).to_string()
+    let normalized = relay_url(url);
+    let Some(parsed) = crate::net::relay_address(&normalized).ok() else {
+        return "Invalid server address".into();
+    };
+    let authority = parsed.authority();
+    for candidate in [authority.strip_suffix(":4747").unwrap_or(authority), authority] {
+        if relay_url(candidate) == normalized {
+            return candidate.into();
+        }
+    }
+    normalized
 }
 
-/// http(s) address of the team site behind a relay URL.
+/// HTTP(S) origin used by the team board and updater.
 pub fn site_url(relay: &str) -> String {
-    let secure = relay.starts_with("wss://");
-    format!("{}://{}", if secure { "https" } else { "http" }, relay.trim_start_matches("ws://").trim_start_matches("wss://").trim_end_matches("/ws"))
+    let Ok(parsed) = crate::net::relay_address(relay) else { return String::new() };
+    let scheme = if parsed.scheme() == "wss" { "https" } else { "http" };
+    let authority = parsed.authority();
+    format!("{scheme}://{authority}")
 }
 
 // ---------------------------------------------------------------- key check
@@ -63,46 +95,15 @@ enum Check {
     Offline(String),
 }
 
-/// Connects as a viewer (so teammates see no one join), sends the key and
-/// waits for the server's answer.
-async fn check_key(url: String, key: String) -> Check {
-    let connect = tokio::time::timeout(Duration::from_secs(6), tokio_tungstenite::connect_async_with_config(url.as_str(), None, true)).await;
-    let mut ws = match connect {
-        Ok(Ok((ws, _))) => ws,
-        Ok(Err(e)) => return Check::Offline(crate::net::friendly(&e.to_string())),
-        Err(_) => return Check::Offline("The team server did not answer in time".into()),
-    };
-    let hello = ClientMsg::Hello { key, name: "setup check".into(), role: Role::Viewer, version: PROTOCOL_VERSION };
-    let text = serde_json::to_string(&hello).unwrap_or_default();
-    if ws.send(tokio_tungstenite::tungstenite::Message::Text(text.into())).await.is_err() {
-        return Check::Offline("Lost the connection to the team server".into());
-    }
-    let answer = tokio::time::timeout(Duration::from_secs(6), async {
-        while let Some(Ok(m)) = ws.next().await {
-            if let tokio_tungstenite::tungstenite::Message::Text(t) = m {
-                match serde_json::from_str::<ServerMsg>(t.as_str()) {
-                    Ok(ServerMsg::Welcome { .. }) => return Check::Ok,
-                    Ok(ServerMsg::Error { message }) if message.contains("key") => {
-                        return Check::Failed("That key is not right. Check it with your host.".into())
-                    }
-                    Ok(ServerMsg::Error { message }) => return Check::Failed(message),
-                    _ => {}
-                }
-            }
-        }
-        Check::Offline("The team server closed the connection".into())
-    })
-    .await
-    .unwrap_or_else(|_| Check::Offline("The team server did not answer in time".into()));
-    let _ = ws.close(None).await;
-    answer
-}
-
 fn spawn_check(url: String, key: String, out: Arc<Mutex<Check>>, ctx: egui::Context) {
     std::thread::spawn(move || {
         let res = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
-            Ok(rt) => rt.block_on(check_key(url, key)),
-            Err(e) => Check::Offline(e.to_string()),
+            Ok(rt) => match rt.block_on(crate::net::probe(&url, &key)) {
+                Ok(()) => Check::Ok,
+                Err(error) if error.requires_correction() => Check::Failed(error.to_string()),
+                Err(error) => Check::Offline(error.to_string()),
+            },
+            Err(e) => Check::Offline(format!("Could not start the connection check ({e})")),
         };
         tracing::info!("key check finished: {res:?}");
         *out.lock().unwrap() = res;
@@ -241,7 +242,12 @@ impl SetupApp {
 
     fn step_key(&mut self, ui: &mut egui::Ui, t: &Theme) {
         ui.label(RichText::new("Join your team").size(26.0).strong().color(t.text));
-        forms::hint(ui, t, "Your host has the team key. It is checked with the server before you start.");
+        forms::edition(ui, t, &mut self.cfg);
+        if self.cfg.host_lan {
+            forms::hint(ui, t, "Choose a key of at least 6 characters for your LAN room.");
+        } else {
+            forms::hint(ui, t, "Your host has the team key. It is checked with the server before you start.");
+        }
         ui.add_space(8.0);
         let busy = matches!(*self.check.lock().unwrap(), Check::Busy(_));
         forms::card(ui, t, |ui| {
@@ -270,7 +276,7 @@ impl SetupApp {
             ui.add_space(2.0);
             ui.horizontal(|ui| {
                 forms::hint(ui, t, &format!("Server: {}", relay_host(&self.cfg.relay)));
-                if ui.small_button(if self.show_server { "Done" } else { "Change" }).clicked() {
+                if ui.add_enabled(!busy, egui::Button::new(if self.show_server { "Done" } else { "Change" }).small()).clicked() {
                     if self.show_server && !self.host_edit.trim().is_empty() {
                         self.cfg.relay = relay_url(&self.host_edit);
                         *self.check.lock().unwrap() = Check::Idle;
@@ -280,7 +286,7 @@ impl SetupApp {
                 }
             });
             if self.show_server {
-                ui.add(egui::TextEdit::singleline(&mut self.host_edit).hint_text(RichText::new("dota.cyberspyde.uz").color(t.dim)).margin(egui::Margin::symmetric(10, 7)).desired_width(f32::INFINITY));
+                ui.add_enabled(!busy, egui::TextEdit::singleline(&mut self.host_edit).hint_text(RichText::new("dota.cyberspyde.uz").color(t.dim)).margin(egui::Margin::symmetric(10, 7)).desired_width(f32::INFINITY));
             }
         });
         ui.add_space(8.0);
@@ -338,6 +344,14 @@ impl SetupApp {
             }
             1 => self.go(2),
             2 => {
+                if self.cfg.host_lan {
+                    *self.check.lock().unwrap() = if self.cfg.key.trim().chars().count() >= 6 {
+                        Check::Ok
+                    } else {
+                        Check::Failed("Choose a team key of at least 6 characters.".into())
+                    };
+                    return;
+                }
                 if self.cfg.key.trim().is_empty() {
                     *self.check.lock().unwrap() = Check::Failed("Paste the team key from your host.".into());
                     return;
@@ -562,6 +576,13 @@ mod tests {
         assert_eq!(relay_host("ws://h:9000/ws"), "h:9000");
         assert_eq!(relay_url("dota.cyberspyde.uz"), "wss://dota.cyberspyde.uz/ws");
         assert_eq!(relay_url("localhost"), "ws://localhost:4747/ws");
+        assert_eq!(relay_url("https://dota.cyberspyde.uz/ws"), "wss://dota.cyberspyde.uz/ws");
+        assert_eq!(relay_url("dota.cyberspyde.uz:443"), "wss://dota.cyberspyde.uz/ws");
+        assert_eq!(relay_url("wss://dota.cyberspyde.uz"), "wss://dota.cyberspyde.uz/ws");
+        assert_eq!(relay_url("https://relay.example.com:8443/ws"), "wss://relay.example.com:8443/ws");
+        assert_eq!(relay_host("wss://relay.example.com:8443/ws"), "wss://relay.example.com:8443/ws");
+        assert_eq!(relay_url("::1"), "ws://[::1]:4747/ws");
+        assert_eq!(relay_url("[::1]:4747"), "ws://[::1]:4747/ws");
         assert_eq!(relay_host("wss://dota.cyberspyde.uz/ws"), "dota.cyberspyde.uz");
         assert_eq!(site_url("wss://dota.cyberspyde.uz/ws"), "https://dota.cyberspyde.uz");
         assert_eq!(site_url("ws://1.2.3.4:4747/ws"), "http://1.2.3.4:4747");

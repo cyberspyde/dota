@@ -1,15 +1,17 @@
 # Example private coaching profiles. Copy to team.toml on the host PC
 # (git-ignored) and run: cyberspyde-relay --key <team-key> --team team.toml
 #
-# Each player receives only their own `features` and `alert_scale`; `notes`
+# Each player receives only their own role, features and alert scale; `notes`
 # never leave the host. Names must match each player's agent.toml `name`.
 #
 # Features: isolation_warning, team_mode_banner, fight_focus, join_fight_nudge,
 #           ward_reminders, engage_advisor, low_hp_retreat, buyback_guard
 # alert_scale: 1.0 normal, up to 1.6.
 
+# Roles: carry, mid, offlane, soft_support, hard_support. Omit for neutral.
 [[player]]
 names = ["PlayerOne"]
+role = "carry"
 features = ["join_fight_nudge", "buyback_guard"]
 notes = "Farms a lot; remind them when the team fights."
 

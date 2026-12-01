@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="375" viewBox="0 0 640 375" role="img" aria-labelledby="title desc">
+<title id="title">In-game team overlay</title><desc id="desc">Sample team overlay showing a teammate under attack, health bars, ultimate and teleport readiness.</desc>
+<defs>
+ <linearGradient id="base" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#12263a"/><stop offset="1" stop-color="#091322"/></linearGradient>
+ <linearGradient id="accent"><stop stop-color="#63edd3"/><stop offset="1" stop-color="#69baff"/></linearGradient>
+</defs>
+<rect x="1" y="1" width="638" height="373" rx="23" fill="url(#base)" stroke="#36536a" stroke-width="2"/>
+<g font-family="Segoe UI, Arial, sans-serif" fill="#eaf4ff">
+
+<rect x="25" y="25" width="24" height="24" rx="7" fill="url(#accent)"/><rect x="32" y="32" width="10" height="10" rx="2" fill="#0a1827"/>
+<text x="61" y="44" font-size="23" font-weight="700">TEAM</text>
+<rect x="156" y="22" width="76" height="29" rx="7" fill="#183849"/><text x="194" y="42" text-anchor="middle" fill="#7af0d3" font-size="15" font-weight="700">31 ms</text><rect x="242" y="22" width="59" height="29" rx="7" fill="#21374a"/><text x="271.5" y="42" text-anchor="middle" fill="#b6c8dc" font-size="15" font-weight="700">3 / 5</text>
+<text x="615" y="44" text-anchor="end" fill="#cce0f4" font-size="22" font-weight="700">18:42</text>
+<rect x="24" y="63" width="592" height="35" rx="8" fill="#412539"/>
+<path d="M44 71l9 17H35z" fill="#ff8c91"/><text x="62" y="87" font-size="18" fill="#ffabb0" font-weight="700">Mira under attack · 2.1k away</text>
+<rect x="24" y="113" width="592" height="69" rx="10" fill="#14283c" stroke="#28506a" stroke-opacity=".48"/>
+<circle cx="44" cy="137" r="6" fill="#ff8c91"/><text x="59" y="144" font-size="22" font-weight="700">Mira</text>
+<text x="130" y="143" fill="#a9bed2" font-size="16">Lich · Lv 8</text>
+<rect x="59" y="158" width="160" height="7" rx="3.5" fill="#2c4354"/><rect x="59" y="158" width="39" height="7" rx="3.5" fill="#ff8c91"/>
+<rect x="59" y="169" width="160" height="3" rx="1.5" fill="#213b59"/><rect x="59" y="169" width="32" height="3" rx="1.5" fill="#5bb3ff"/>
+<rect x="310" y="134" width="96" height="29" rx="7" fill="#26394b"/><text x="358" y="154" text-anchor="middle" fill="#a9bed2" font-size="15" font-weight="700">ULT 18s</text>
+<rect x="415" y="134" width="89" height="29" rx="7" fill="#153e3c"/><text x="459.5" y="154" text-anchor="middle" fill="#7af0d3" font-size="15" font-weight="700">TP READY</text>
+<rect x="512" y="134" width="88" height="29" rx="7" fill="#213d55"/><text x="556" y="154" text-anchor="middle" fill="#aadaff" font-size="15" font-weight="700">GLIMMER</text>
+<rect x="24" y="198" width="592" height="69" rx="10" fill="#14283c" stroke="#28506a" stroke-opacity=".48"/>
+<circle cx="44" cy="222" r="6" fill="#67e4be"/><text x="59" y="229" font-size="22" font-weight="700">Kite</text>
+<text x="130" y="228" fill="#a9bed2" font-size="16">Faceless Void · Lv 11</text>
+<rect x="59" y="243" width="160" height="7" rx="3.5" fill="#2c4354"/><rect x="59" y="243" width="123" height="7" rx="3.5" fill="#67e4be"/>
+<rect x="59" y="254" width="160" height="3" rx="1.5" fill="#213b59"/><rect x="59" y="254" width="116" height="3" rx="1.5" fill="#5bb3ff"/>
+<rect x="310" y="219" width="96" height="29" rx="7" fill="#153e3c"/><text x="358" y="239" text-anchor="middle" fill="#7af0d3" font-size="15" font-weight="700">ULT READY</text>
+<rect x="415" y="219" width="89" height="29" rx="7" fill="#26394b"/><text x="459.5" y="239" text-anchor="middle" fill="#a9bed2" font-size="15" font-weight="700">TP 12s</text>
+<rect x="512" y="219" width="88" height="29" rx="7" fill="#213d55"/><text x="556" y="239" text-anchor="middle" fill="#aadaff" font-size="15" font-weight="700">BKB</text>
+<rect x="24" y="283" width="592" height="69" rx="10" fill="#14283c" stroke="#28506a" stroke-opacity=".48"/>
+<circle cx="44" cy="307" r="6" fill="#67e4be"/><text x="59" y="314" font-size="22" font-weight="700">You</text>
+<text x="130" y="313" fill="#a9bed2" font-size="16">Abaddon · Lv 9</text>
+<rect x="59" y="328" width="160" height="7" rx="3.5" fill="#2c4354"/><rect x="59" y="328" width="155" height="7" rx="3.5" fill="#67e4be"/>
+<rect x="59" y="339" width="160" height="3" rx="1.5" fill="#213b59"/><rect x="59" y="339" width="148" height="3" rx="1.5" fill="#5bb3ff"/>
+<rect x="310" y="304" width="96" height="29" rx="7" fill="#153e3c"/><text x="358" y="324" text-anchor="middle" fill="#7af0d3" font-size="15" font-weight="700">ULT READY</text>
+<rect x="415" y="304" width="89" height="29" rx="7" fill="#153e3c"/><text x="459.5" y="324" text-anchor="middle" fill="#7af0d3" font-size="15" font-weight="700">TP READY</text>
+<rect x="512" y="304" width="88" height="29" rx="7" fill="#213d55"/><text x="556" y="324" text-anchor="middle" fill="#aadaff" font-size="15" font-weight="700">WARD ×2</text>
+</g></svg>

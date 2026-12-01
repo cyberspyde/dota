@@ -140,7 +140,7 @@ impl Coach {
                     out.banner = Some(if against {
                         ("TURN AROUND - GO IN".into(), Severity::Danger)
                     } else {
-                        ("TEAM FIGHTING".into(), Severity::Warn)
+                        ("TEAM FIGHTING - JOIN NOW".into(), Severity::Warn)
                     });
                 }
                 TeamMode::Retreating => {
@@ -151,13 +151,13 @@ impl Coach {
                     out.banner = Some(if toward {
                         ("STOP - RUN BACK".into(), Severity::Danger)
                     } else {
-                        ("TEAM RETREATING".into(), Severity::Warn)
+                        ("TEAM RETREATING - FALL BACK".into(), Severity::Warn)
                     });
                 }
                 TeamMode::Grouping { x, y } => {
                     let d = my_pos.map(|p| dist(p, (x, y))).unwrap_or(0.0);
                     if d > 1500.0 {
-                        out.banner = Some((format!("GROUP UP - {}", km(d)), Severity::Warn));
+                        out.banner = Some((format!("GROUP UP - {} away", km(d)), Severity::Warn));
                     }
                 }
                 TeamMode::Calm => {}
@@ -167,10 +167,10 @@ impl Coach {
         // Team fighting without you.
         if c.has(Feature::JoinFightNudge) && me.alive {
             if let Some(d) = fight_dist.filter(|d| *d > NEAR_FIGHT) {
-                let how = match me.tp_cooldown() {
-                    Some(0) => "TP in",
-                    Some(_) => "walk in",
-                    None => "walk in, buy a TP",
+                let how: String = match me.tp_cooldown() {
+                    Some(0) => "TP in NOW".into(),
+                    Some(cd) => format!("TP in {cd}s"),
+                    None => "walk in, buy a TP".into(),
                 };
                 out.alerts.push(Alert { severity: Severity::Danger, text: format!("Fight {} away - {how}", km(d)) });
             }
@@ -192,7 +192,7 @@ impl Coach {
                             if c.has(Feature::IsolationWarning) && now.duration_since(since) >= ISOLATION_AFTER {
                                 out.alerts.push(Alert {
                                     severity: Severity::Warn,
-                                    text: format!("You're alone - {name} {}", km(d)),
+                                    text: format!("You're alone - {name} {} away, no backup", km(d)),
                                 });
                             }
                             true
@@ -218,19 +218,19 @@ impl Coach {
                 if close.len() >= 2 && ults >= 2 && my_hp > 0.6 {
                     out.alerts.push(Alert {
                         severity: Severity::Good,
-                        text: format!("Fight window: {} close, {} ults - go fast", close.len() + 1, ults),
+                        text: format!("FIGHT WINDOW: {} close, {} ults ready - strike NOW", close.len() + 1, ults),
                     });
                 }
             }
             if let Some(since) = self.fight_since {
                 if near_fight && now.duration_since(since) >= FIGHT_DRAGGING && my_hp < 0.45 {
-                    out.alerts.push(Alert { severity: Severity::Danger, text: "Fight dragging - disengage".into() });
+                    out.alerts.push(Alert { severity: Severity::Danger, text: "FIGHT DRAGGING - disengage NOW".into() });
                 }
             }
         }
 
         if c.has(Feature::LowHpRetreat) && me.alive && my_hp < 0.35 && (me_hit || near_fight) {
-            out.alerts.push(Alert { severity: Severity::Danger, text: "LOW HP - back off".into() });
+            out.alerts.push(Alert { severity: Severity::Danger, text: "LOW HP - back off NOW".into() });
         }
 
         // Wards.
@@ -245,7 +245,7 @@ impl Coach {
         if me.clock >= 180 && team_obs == 0 {
             let since = *self.no_obs_since.get_or_insert(now);
             if c.has(Feature::WardReminders) && now.duration_since(since) >= NO_WARDS_AFTER {
-                out.alerts.push(Alert { severity: Severity::Warn, text: "No observers on team - buy".into() });
+                out.alerts.push(Alert { severity: Severity::Warn, text: "No observer wards on team - buy one NOW".into() });
             }
         } else {
             self.no_obs_since = None;
@@ -257,7 +257,7 @@ impl Coach {
         }
         if let Some((_, since)) = self.obs_held {
             if c.has(Feature::WardReminders) && me.alive && now.duration_since(since) >= HOLDING_WARD_AFTER {
-                out.alerts.push(Alert { severity: Severity::Warn, text: "Place your observer".into() });
+                out.alerts.push(Alert { severity: Severity::Warn, text: "Observer in hand 2 min - place it NOW".into() });
             }
         }
 
@@ -272,7 +272,7 @@ impl Coach {
             if c.has(Feature::BuybackGuard) && now.duration_since(at) < BUYBACK_WARN_FOR {
                 out.alerts.push(Alert {
                     severity: Severity::Warn,
-                    text: format!("Below buyback gold ({}/{})", me.gold, me.buyback_cost),
+                    text: format!("Buyback gone ({}/{}) - protect your life", me.gold, me.buyback_cost),
                 });
             }
         }
@@ -305,7 +305,7 @@ mod tests {
 
     fn team_with(features: &[Feature]) -> Team {
         let mut t = Team::new("me".into());
-        t.coaching = Coaching { features: features.to_vec(), alert_scale: 0.0 };
+        t.coaching = Coaching { features: features.to_vec(), ..Default::default() };
         t
     }
 
@@ -363,7 +363,7 @@ mod tests {
         put(&mut t, 1, st(0.0, 0.0, 600), t1);
         coach.evaluate(&t, t1); // remembers where the fight was
         let t2 = t1 + Duration::from_millis(700);
-        t.callouts.push_back(CalloutEv { from: "m2".into(), kind: CalloutKind::Retreat, x: 0.0, y: 0.0, at: t2 });
+        t.callouts.push_back(CalloutEv { id: 2, from: "m2".into(), kind: CalloutKind::Retreat, x: 0.0, y: 0.0, at: t2 });
         put(&mut t, 0, st(1400.0, 0.0, 1000), t2); // walking toward the old fight
         let (text, sev) = coach.evaluate(&t, t2).banner.expect("banner");
         assert_eq!(sev, Severity::Danger);
@@ -422,6 +422,6 @@ mod tests {
         let mut coach = Coach::default();
         coach.evaluate(&t, t0);
         let out = coach.evaluate(&t, t0 + Duration::from_secs(121));
-        assert!(out.alerts.iter().any(|a| a.text.contains("Place your observer")));
+        assert!(out.alerts.iter().any(|a| a.text.contains("place it")));
     }
 }

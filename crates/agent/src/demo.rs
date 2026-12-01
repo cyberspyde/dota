@@ -3,11 +3,11 @@
 //! four local-only teammates (the real team), one of whom keeps getting ganked.
 
 use crate::team::{Notifier, SharedTeam};
-use protocol::{Ability, CalloutKind, Item, PlayerState, ServerMsg};
+use protocol::{Ability, CalloutKind, EnemyHero, EnemyInfo, EnemyWard, Item, PlayerState, RoshanInfo, Rune, ServerMsg};
 use std::{sync::Arc, time::Duration};
 use tokio::sync::watch;
 
-fn hero(name: &str, level: u32, x: f32, y: f32, items: &[&str]) -> PlayerState {
+pub(crate) fn hero(name: &str, level: u32, x: f32, y: f32, items: &[&str]) -> PlayerState {
     PlayerState {
         hero: name.into(),
         level,
@@ -42,7 +42,7 @@ pub async fn run(team: SharedTeam, notify: Arc<Notifier>, state_tx: watch::Sende
     let mut mates = vec![
         (1001, "Azamatjon", hero("juggernaut", 13, -5200.0, -3600.0, &["phase_boots", "bfury", "black_king_bar"])),
         (1002, "Azizbek", hero("lich", 8, 1800.0, 600.0, &["tranquil_boots", "glimmer_cape", "ward_observer", "ward_sentry"])),
-        (1003, "Azimjon", hero("faceless_void", 11, 3100.0, 2900.0, &["power_treads", "maelstrom", "black_king_bar"])),
+        (1003, "Azimjon", hero("faceless_void", 11, -4700.0, 4300.0, &["power_treads", "maelstrom", "black_king_bar"])),
         (1004, "Otabek", hero("lina", 12, -300.0, 200.0, &["arcane_boots", "cyclone"])),
     ];
     mates[1].2.items[2].charges = Some(2);
@@ -155,8 +155,38 @@ pub async fn run(team: SharedTeam, notify: Arc<Notifier>, state_tx: watch::Sende
                 st.x += ((n as f32 + *id as f32) / 20.0).sin() * 12.0;
                 st.y += ((n as f32 + *id as f32) / 23.0).cos() * 12.0;
             }
-            team.lock().unwrap().apply(ServerMsg::State { id: *id, server_ms: 0, state: st.clone(), enemy: None });
+            let mut team = team.lock().unwrap();
+            team.apply(ServerMsg::State { id: *id, server_ms: 0, state: st.clone(), enemy: None });
+            team.enemy = Some(enemy_snapshot(clock));
+            team.enemy_at = Some(std::time::Instant::now());
         }
-        notify.poke();
+        notify.poke_data();
+    }
+}
+
+/// A fake enemy team so the ENEMY panel, fight advice and counter-pick are
+/// visible in `--demo`.
+pub(crate) fn enemy_snapshot(clock: i32) -> EnemyInfo {
+    EnemyInfo {
+        clock,
+        heroes: vec![
+            EnemyHero { hero: "juggernaut".into(), level: 14, alive: true, health: 1500, max_health: 1500, x: 2000.0, y: -2000.0, items: vec![Item { name: "black_king_bar".into(), charges: None, cooldown: 0 }], ult_cooldown: 0, magic_immune: true, smoked: false, stunned: false, has_sentry: false, has_dust: false },
+            EnemyHero { hero: "lich".into(), level: 11, alive: true, health: 900, max_health: 900, x: 1500.0, y: -1500.0, items: vec![Item { name: "glimmer_cape".into(), charges: None, cooldown: 0 }], ult_cooldown: 32, magic_immune: false, smoked: false, stunned: false, has_sentry: true, has_dust: false },
+            EnemyHero { hero: "faceless_void".into(), level: 13, alive: true, health: 1700, max_health: 1700, x: 2500.0, y: -2500.0, items: vec![Item { name: "black_king_bar".into(), charges: None, cooldown: 18 }], ult_cooldown: 18, magic_immune: false, smoked: false, stunned: false, has_sentry: false, has_dust: false },
+            EnemyHero { hero: "lina".into(), level: 12, alive: false, health: 0, max_health: 1300, x: 0.0, y: 0.0, items: vec![], ult_cooldown: 0, magic_immune: false, smoked: false, stunned: false, has_sentry: false, has_dust: false },
+            EnemyHero { hero: "wraith_king".into(), level: 13, alive: true, health: 2100, max_health: 2100, x: 3000.0, y: -3000.0, items: vec![Item { name: "blink".into(), charges: None, cooldown: 0 }], ult_cooldown: 0, magic_immune: false, smoked: true, stunned: false, has_sentry: false, has_dust: false },
+        ],
+        wards: vec![
+            EnemyWard { kind: "observer".into(), x: 1000.0, y: 1000.0, age: 30 },
+            EnemyWard { kind: "sentry".into(), x: 2000.0, y: 2000.0, age: 10 },
+            EnemyWard { kind: "observer".into(), x: -1000.0, y: 1500.0, age: 60 },
+        ],
+        roshan: RoshanInfo { alive: true, health: 3800, max_health: 6000, x: 2600.0, y: -2600.0, last_death: 0 },
+        runes: vec![
+            Rune { kind: "aegis".into(), x: 1300.0, y: 1300.0, available_in: 0 },
+            Rune { kind: "blessing".into(), x: -1300.0, y: -1300.0, available_in: 0 },
+        ],
+        courier: protocol::Courier { x: 400.0, y: 400.0, state: "moving".into() },
+        captured_ms: protocol::now_ms(),
     }
 }

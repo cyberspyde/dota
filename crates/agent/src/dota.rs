@@ -150,14 +150,14 @@ pub fn find_dota(override_path: &str) -> Option<PathBuf> {
 }
 
 pub fn gsi_cfg(port: u16, token: &str) -> String {
-    // throttle 0.05 = Dota may post every 50 ms; buffer 0 = no batching delay.
+    // throttle 0.10 = Dota may post every 100 ms; buffer 0 = no batching delay.
     format!(
         r#""cyberspyde-dota2"
 {{
     "uri"           "http://127.0.0.1:{port}/"
     "timeout"       "1.0"
     "buffer"        "0.0"
-    "throttle"      "0.05"
+    "throttle"      "0.10"
     "heartbeat"     "5.0"
     "data"
     {{
@@ -224,5 +224,6 @@ mod tests {
         assert!(c.contains("http://127.0.0.1:4646/"));
         assert!(c.contains("\"abc\""));
         assert!(c.contains("\"buffer\"        \"0.0\""));
+        assert!(c.contains("\"throttle\"      \"0.10\""));
     }
 }

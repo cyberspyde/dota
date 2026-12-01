@@ -6,7 +6,7 @@ use crate::{
     builds::{advise, BuildDb},
     coach::Coach,
     config::{self, Config},
-    dota::{self, FeedStatus},
+    dota::FeedStatus,
     forms,
     net::NetConfig,
     setup,
@@ -15,7 +15,7 @@ use crate::{
 };
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use global_hotkey::{hotkey::HotKey, GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
-use protocol::{hero_display, is_key_item, item_short, CalloutKind, ClientMsg};
+use protocol::{engage_advice, hero_display, is_key_item, item_short, CalloutKind, ClientMsg, CoachingRole};
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -164,11 +164,12 @@ pub fn open_url(url: &str) {
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Action {
     Callout(CalloutKind),
     Edit,
     Toggle,
+    HoldBoard,
     Menu,
 }
 
@@ -194,13 +195,25 @@ pub struct OverlayApp {
     registered: Vec<HotKey>,
     hk_map: HashMap<u32, Action>,
     hk_errors: Vec<String>,
+    /// Number of bindings registered on the last attempt.
+    hk_count: usize,
     edit: bool,
     hidden: bool,
     flash: Option<(String, Instant)>,
     coach: Coach,
+    voice: crate::voice::VoiceTracker,
+    kokoro: Option<crate::voice::Kokoro>,
+    voice_start_attempted: bool,
+    voice_demo: bool,
+    scenario: Option<crate::scenario::Scenario>,
+    visibility: crate::visibility::VisibleHealth,
+    role_override: Option<CoachingRole>,
+    matchup_hero: Option<String>,
+    board_held: bool,
+    active_host_lan: bool,
+    active_host_key: Option<String>,
     started: Instant,
-    dota_checked_at: Option<Instant>,
-    dota_running: Option<bool>,
+    styled_theme: Option<String>,
     // Size currently applied to the window.
     applied: (f32, f32),
     applied_pos: (f32, f32),
@@ -228,19 +241,21 @@ pub fn run(
     net_tx: watch::Sender<NetConfig>,
     db: Arc<BuildDb>,
     _enable_tray: bool,
+    voice_demo: bool,
+    scenario_demo: bool,
 ) -> eframe::Result<()> {
     let w = cfg.overlay.width();
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(TITLE)
-            .with_inner_size([w * cfg.overlay.scale, H * cfg.overlay.scale])
+            .with_title(if scenario_demo { "Dota Team Link Simulator" } else { TITLE })
+            .with_inner_size(if scenario_demo { [1100.0, 740.0] } else { [w * cfg.overlay.scale, H * cfg.overlay.scale] })
             .with_position([cfg.overlay.x, cfg.overlay.y])
-            .with_decorations(false)
-            .with_transparent(true)
+            .with_decorations(scenario_demo)
+            .with_transparent(!scenario_demo)
             .with_always_on_top()
-            .with_mouse_passthrough(true)
-            .with_taskbar(false)
-            .with_resizable(false)
+            .with_mouse_passthrough(voice_demo || _enable_tray)
+            .with_taskbar(scenario_demo)
+            .with_resizable(scenario_demo)
             .with_icon(crate::icon()),
         ..Default::default()
     };
@@ -248,11 +263,19 @@ pub fn run(
         "cyberspyde overlay",
         opts,
         Box::new(move |cc| {
+            crate::voice::set_enabled(voice_demo || scenario_demo || cfg.overlay.voice_enabled);
             notify.set(cc.egui_ctx.clone());
             cc.egui_ctx.set_zoom_factor(cfg.overlay.scale);
             theme::style(&cc.egui_ctx, &theme::get(&cfg.overlay.theme));
             #[allow(unused_mut)]
-            let mut app = OverlayApp::new(cfg, cfg_path, team, out, net_tx, db);
+            let mut app = OverlayApp::new(cfg, cfg_path, team, out, net_tx, db, !scenario_demo);
+            app.hidden = voice_demo || (!scenario_demo && _enable_tray);
+            if scenario_demo {
+                app.scenario = Some(crate::scenario::Scenario::default());
+                app.cfg.overlay.hide_visible_health = true;
+                app.role_override = Some(CoachingRole::HardSupport);
+            }
+            app.voice_demo = voice_demo;
             #[cfg(windows)]
             if _enable_tray {
                 match crate::tray::Tray::new(cc.egui_ctx.clone()) {
@@ -266,15 +289,22 @@ pub fn run(
 }
 
 impl OverlayApp {
-    fn new(cfg: Config, cfg_path: PathBuf, team: SharedTeam, out: mpsc::Sender<ClientMsg>, net_tx: watch::Sender<NetConfig>, db: Arc<BuildDb>) -> Self {
-        // Must be created on the UI thread: it relies on that thread's message loop.
-        let (hk, err) = match GlobalHotKeyManager::new() {
-            Ok(m) => (Some(m), None),
-            Err(e) => (None, Some(format!("hotkeys unavailable: {e}"))),
+    fn new(cfg: Config, cfg_path: PathBuf, team: SharedTeam, out: mpsc::Sender<ClientMsg>, net_tx: watch::Sender<NetConfig>, db: Arc<BuildDb>, register_hotkeys: bool) -> Self {
+        // Create the manager on the UI thread. The simulator leaves global keys
+        // free so it can stay open while the player client is running.
+        let (hk, err) = if register_hotkeys {
+            match GlobalHotKeyManager::new() {
+                Ok(m) => (Some(m), None),
+                Err(e) => (None, Some(format!("hotkeys unavailable: {e}"))),
+            }
+        } else {
+            (None, None)
         };
         let host_edit = setup::relay_host(&cfg.relay);
         let applied = (cfg.overlay.width(), cfg.overlay.scale);
         let applied_pos = (cfg.overlay.x, cfg.overlay.y);
+        let active_host_lan = cfg.host_lan;
+        let active_host_key = active_host_lan.then(|| cfg.key.clone());
         let mut app = OverlayApp {
             #[cfg(windows)]
             tray: None,
@@ -288,13 +318,24 @@ impl OverlayApp {
             registered: Vec::new(),
             hk_map: HashMap::new(),
             hk_errors: err.into_iter().collect(),
+            hk_count: 0,
             edit: false,
             hidden: false,
+            voice_demo: false,
+            scenario: None,
+            visibility: Default::default(),
+            role_override: None,
+            matchup_hero: None,
+            board_held: false,
+            active_host_lan,
+            active_host_key,
             flash: None,
             coach: Coach::default(),
+            voice: crate::voice::VoiceTracker::default(),
+            kokoro: None,
+            voice_start_attempted: false,
             started: Instant::now(),
-            dota_checked_at: None,
-            dota_running: None,
+            styled_theme: None,
             applied,
             applied_pos,
             menu_open: false,
@@ -319,39 +360,55 @@ impl OverlayApp {
         app
     }
 
+    fn shortcut_registered(&self, spec: &str, action: Action) -> bool {
+        spec.parse::<HotKey>().ok()
+            .and_then(|key| self.hk_map.get(&key.id()).copied()) == Some(action)
+    }
+
     fn register_hotkeys(&mut self) {
         let Some(mgr) = &self.hk else { return };
         let _ = mgr.unregister_all(&self.registered);
         self.registered.clear();
         self.hk_map.clear();
+        self.board_held = false;
         self.hk_errors.retain(|e| e.starts_with("hotkeys unavailable"));
         let h = &self.cfg.hotkeys;
         let binds = [
-            (&h.menu, Action::Menu),
-            (&h.toggle, Action::Toggle),
-            (&h.edit_mode, Action::Edit),
-            (&h.help, Action::Callout(CalloutKind::Help)),
-            (&h.group, Action::Callout(CalloutKind::Group)),
-            (&h.retreat, Action::Callout(CalloutKind::Retreat)),
-            (&h.careful, Action::Callout(CalloutKind::Careful)),
-            (&h.on_my_way, Action::Callout(CalloutKind::OnMyWay)),
-            (&h.roshan, Action::Callout(CalloutKind::Roshan)),
+            (h.menu.as_str(), Action::Menu),
+            (h.hold_board.as_str(), Action::HoldBoard),
+            (h.toggle.as_str(), Action::Toggle),
+            (h.edit_mode.as_str(), Action::Edit),
+            (h.help.as_str(), Action::Callout(CalloutKind::Help)),
+            (h.group.as_str(), Action::Callout(CalloutKind::Group)),
+            (h.retreat.as_str(), Action::Callout(CalloutKind::Retreat)),
+            (h.careful.as_str(), Action::Callout(CalloutKind::Careful)),
+            (h.on_my_way.as_str(), Action::Callout(CalloutKind::OnMyWay)),
+            (h.roshan.as_str(), Action::Callout(CalloutKind::Roshan)),
+            (crate::hotkeys::SETTINGS_FALLBACK, Action::Menu),
+            (crate::hotkeys::BOARD_FALLBACK, Action::Toggle),
         ];
+        let mut ok = 0usize;
         for (spec, action) in binds {
             if spec.trim().is_empty() {
                 continue;
             }
             match spec.parse::<HotKey>() {
+                Ok(hk) if self.hk_map.get(&hk.id()) == Some(&action) => {}
+                Ok(hk) if self.hk_map.contains_key(&hk.id()) => {
+                    self.hk_errors.push(format!("{}: already assigned to another action", forms::key_label(spec)));
+                }
                 Ok(hk) => match mgr.register(hk) {
                     Ok(()) => {
                         self.hk_map.insert(hk.id(), action);
                         self.registered.push(hk);
+                        ok += 1;
                     }
                     Err(e) => self.hk_errors.push(format!("{}: {e}", forms::key_label(spec))),
                 },
                 Err(e) => self.hk_errors.push(format!("{}: {e}", forms::key_label(spec))),
             }
         }
+        self.hk_count = ok;
         for e in &self.hk_errors {
             tracing::warn!("hotkey: {e}");
         }
@@ -359,18 +416,30 @@ impl OverlayApp {
 
     fn poll_hotkeys(&mut self, ctx: &egui::Context) {
         while let Ok(ev) = GlobalHotKeyEvent::receiver().try_recv() {
+            let Some(action) = self.hk_map.get(&ev.id).copied() else { continue };
+            if matches!(action, Action::HoldBoard) {
+                self.board_held = ev.state == HotKeyState::Pressed;
+                continue;
+            }
             if ev.state != HotKeyState::Pressed {
                 continue;
             }
-            let Some(action) = self.hk_map.get(&ev.id).copied() else { continue };
             match action {
+                Action::HoldBoard => {}
                 Action::Callout(kind) => {
-                    let (x, y) = {
-                        let t = self.team.lock().unwrap();
-                        t.my_state().map(|s| (s.x, s.y)).unwrap_or((0.0, 0.0))
+                    let position = {
+                        let team = self.team.lock().unwrap();
+                        team.connected.then(|| {
+                            team.my_state().filter(|state| state.has_pos)
+                                .map_or((0.0, 0.0), |state| (state.x, state.y))
+                        })
                     };
-                    let sent = self.out.try_send(ClientMsg::Callout { kind, x, y }).is_ok();
-                    self.flash(if sent { format!("sent: {}", kind.label()) } else { "callout not sent".into() });
+                    if let Some((x, y)) = position {
+                        let queued = self.out.try_send(ClientMsg::Callout { kind, x, y }).is_ok();
+                        self.flash(if queued { format!("queued: {}", kind.label()) } else { "callout not sent".into() });
+                    } else {
+                        self.flash("callout not sent · team server disconnected".into());
+                    }
                 }
                 Action::Toggle => self.hidden = !self.hidden,
                 Action::Edit => self.set_edit(ctx, !self.edit),
@@ -378,7 +447,7 @@ impl OverlayApp {
                     if self.menu_open {
                         self.close_menu(ctx);
                     } else {
-                        self.open_menu(ctx);
+                        self.open_menu();
                     }
                 }
             }
@@ -391,7 +460,9 @@ impl OverlayApp {
 
     fn set_edit(&mut self, ctx: &egui::Context, on: bool) {
         self.edit = on;
-        ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::MousePassthrough(!on));
+        if self.scenario.is_none() {
+            ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::MousePassthrough(!on));
+        }
         if !on {
             self.save_position(ctx);
         }
@@ -409,31 +480,36 @@ impl OverlayApp {
     }
 
     fn save(&mut self, ok: &str) {
+        // Keep the hotkey status line: "settings saved" must not hide it.
+        let hk = self.hk_status_line();
         match config::save(&self.cfg_path, &self.cfg) {
-            Ok(()) => self.flash(ok.into()),
+            Ok(()) => self.flash(format!("{ok} · {hk}")),
             Err(e) => self.flash(format!("save failed: {e}")),
         }
     }
 
-    /// Opening the menu also unlocks the overlay so it can be dragged into place.
-    fn open_menu(&mut self, ctx: &egui::Context) {
+    /// One line telling whether the hotkeys are live, or which one is not.
+    fn hk_status_line(&self) -> String {
+        if self.hk_errors.is_empty() {
+            format!("hotkeys armed: {} key(s)", self.hk_count)
+        } else {
+            format!("hotkey not ready: {}", self.hk_errors.first().map(String::as_str).unwrap_or_default())
+        }
+    }
+
+    fn open_menu(&mut self) {
         self.menu_open = true;
         self.menu_focus = true;
         self.menu_rect = None;
-        ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::MousePassthrough(false));
     }
 
     fn close_menu(&mut self, ctx: &egui::Context) {
         self.menu_open = false;
-        // Overlay back to click-through (unless move mode is on), remember both places.
-        ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::MousePassthrough(!self.edit));
-        let z = ctx.zoom_factor();
-        if let Some(r) = ctx.input_for(egui::ViewportId::ROOT, |i| i.viewport().outer_rect) {
-            self.cfg.overlay.x = r.min.x * z;
-            self.cfg.overlay.y = r.min.y * z;
-            self.applied_pos = (self.cfg.overlay.x, self.cfg.overlay.y);
+        if self.scenario.is_none() {
+            ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::MousePassthrough(!self.edit));
         }
         if let Some(r) = self.menu_rect.take() {
+            let z = ctx.zoom_factor();
             self.cfg.overlay.menu_x = (r.min.x * z).max(0.0);
             self.cfg.overlay.menu_y = (r.min.y * z).max(0.0);
         }
@@ -450,7 +526,9 @@ impl OverlayApp {
         if self.net_dirty {
             self.net_dirty = false;
             self.team.lock().unwrap().my_name = self.cfg.name.clone();
-            let _ = self.net_tx.send(NetConfig { url: self.cfg.relay.clone(), key: self.cfg.key.clone(), name: self.cfg.name.clone() });
+            let url = if self.active_host_lan { "ws://127.0.0.1:4747/ws".into() } else { self.cfg.relay.clone() };
+            let key = self.active_host_key.clone().unwrap_or_else(|| self.cfg.key.clone());
+            let _ = self.net_tx.send(NetConfig { url, key, name: self.cfg.name.clone() });
         }
         if self.keys_dirty {
             self.keys_dirty = false;
@@ -508,6 +586,8 @@ impl OverlayApp {
             .with_transparent(true)
             .with_always_on_top()
             .with_resizable(false)
+            // Never steal the keyboard from Dota.
+            .with_active(false)
             .with_icon(crate::icon());
         let (connected, err, rtt, update, latest) = {
             let tm = self.team.lock().unwrap();
@@ -537,21 +617,39 @@ impl OverlayApp {
                             if forms::you(ui, &t, &mut self.cfg, &mut self.show_key, &mut self.host_edit, &mut self.show_server) {
                                 self.net_dirty = true;
                             }
-                            if self.net_dirty {
+                            forms::edition(ui, &t, &mut self.cfg);
+                            if self.active_host_lan != self.cfg.host_lan ||
+                                self.active_host_key.as_ref().is_some_and(|key| key != &self.cfg.key) {
+                                forms::hint(ui, &t, "Save and restart Team Link to apply the hosting change.");
+                            }
+                            if self.net_dirty && !self.active_host_lan {
                                 forms::hint(ui, &t, "Reconnects with the new details when you close the menu.");
                             }
                         });
+                        let assigned = self.team.lock().unwrap().coaching.role.unwrap_or_default();
+                        crate::scenario::role_picker(ui, &mut self.role_override, assigned);
+                        ui.checkbox(&mut self.cfg.overlay.hide_visible_health, "Hide health already visible in Dota");
                         forms::heading(ui, &t, "Status");
                         forms::card(ui, &t, |ui| {
-                            ui.horizontal(|ui| {
-                                status_dot(ui, if connected { t.good } else { t.bad });
-                                if connected {
-                                    ui.label(format!("Connected to the team server, {} ms", rtt.map(|r| r.round() as i32).unwrap_or(0)));
-                                } else {
-                                    let e = err.clone().unwrap_or_else(|| "Not connected".into());
-                                    ui.add(egui::Label::new(RichText::new(&e).color(t.bad)).truncate()).on_hover_text(&e);
-                                }
-                            });
+                            let relay = if self.scenario.is_some() || self.voice_demo {
+                                "Offline demo".to_owned()
+                            } else {
+                                if self.active_host_lan { "LAN host · port 4747".to_owned() } else { setup::relay_host(&self.cfg.relay) }
+                            };
+                            let relay_status = if connected {
+                                rtt.map_or_else(|| "Connected".to_owned(), |ms| format!("Connected · {:.0} ms", ms))
+                            } else {
+                                err.clone().unwrap_or_else(|| "Not connected".into())
+                            };
+                            ui.label(format!("Server · {relay}"));
+                            ui.label(RichText::new(&relay_status).color(if connected { t.good } else { t.bad }));
+                            let log = self.cfg_path.with_file_name("agent.log");
+                            if ui.button("Copy connection diagnostics").clicked() {
+                                ui.ctx().copy_text(format!(
+                                    "Server: {relay}\nConnection: {relay_status}\nDota: {}\nHotkeys: {}\nLog: {}",
+                                    feed_status.text(), self.hk_status_line(), log.display(),
+                                ));
+                            }
                             ui.horizontal(|ui| {
                                 let live = feed_status == FeedStatus::Live;
                                 status_dot(ui, if live { t.good } else { t.warn });
@@ -594,7 +692,22 @@ impl OverlayApp {
                                 self.keys_dirty = true;
                             }
                         });
-                        forms::hint(ui, &t, "Numpad and navigation keys are free in Dota by default. New keys apply when you close the menu.");
+                        forms::hint(ui, &t, "New bindings apply when you close Settings. Numpad digits and Num . require Num Lock. The number row is separate.");
+                        let recovery = [
+                            (crate::hotkeys::SETTINGS_FALLBACK, Action::Menu, "Settings"),
+                            (crate::hotkeys::BOARD_FALLBACK, Action::Toggle, "Team board"),
+                        ];
+                        for (spec, action, label) in recovery {
+                            let state = if self.shortcut_registered(spec, action) { "registered" } else { "unavailable" };
+                            forms::hint(ui, &t, &format!("{label} recovery · {} · {state}", forms::key_label(spec)));
+                        }
+                        if self.scenario.is_none() {
+                            forms::hint(ui, &t, "The notification-area icon also opens Settings and shows or hides the board.");
+                        }
+                        forms::hint(ui, &t, "NumLock must be ON: with it off the numpad sends navigation keys, not numbers.");
+                        if self.hk_errors.is_empty() {
+                            ui.label(RichText::new(format!("All hotkeys are registered ({}).", self.hk_count)).color(t.good).size(12.0));
+                        }
                         for e in &self.hk_errors {
                             ui.label(RichText::new(e).color(t.warn).size(12.0));
                         }
@@ -610,7 +723,7 @@ impl OverlayApp {
                                     if crate::updater::restart() {
                                         quit = true;
                                     } else {
-                                        open_url(&format!("{}/download/cyberspyde-agent.exe", setup::site_url(&self.cfg.relay)));
+                                        open_url(&crate::updater::download_url(&self.cfg.relay));
                                     }
                                 }
                                 forms::hint(ui, &t, "Quit this program, replace the old file with the new one, start it again.");
@@ -663,23 +776,28 @@ impl eframe::App for OverlayApp {
                 return;
             }
             Some(crate::tray::Action::OpenSettings) if self.menu_open => self.menu_focus = true,
-            Some(crate::tray::Action::OpenSettings) => self.open_menu(ctx),
+            Some(crate::tray::Action::OpenSettings) => self.open_menu(),
+            Some(crate::tray::Action::ToggleBoard) => self.hidden = !self.hidden,
             None => {}
         }
         self.poll_hotkeys(ctx);
-        self.apply_geometry(ctx);
-        // Timers (respawn, cooldowns) tick between data updates; data updates
-        // themselves repaint immediately through the Notifier.
+        if self.scenario.is_none() { self.apply_geometry(ctx); }
+        // Keep hotkeys and timers responsive even when the feed is quiet.
         ctx.request_repaint_after(Duration::from_millis(if self.menu_open { 50 } else { 200 }));
         let t = theme::get(&self.cfg.overlay.theme);
-        theme::style(ctx, &t);
+        if self.styled_theme.as_deref() != Some(self.cfg.overlay.theme.as_str()) {
+            theme::style(ctx, &t);
+            self.styled_theme = Some(self.cfg.overlay.theme.clone());
+        }
 
         let now = Instant::now();
-        if self.dota_checked_at.is_none_or(|checked| now.duration_since(checked) >= Duration::from_secs(1)) {
-            self.dota_running = dota::is_running();
-            self.dota_checked_at = Some(now);
+        if let Some(scenario) = self.scenario.as_mut() {
+            scenario.ui(ctx, &mut self.role_override, &mut self.cfg.overlay.density);
+            if let Some(observation) = scenario.tick(&mut self.team.lock().unwrap(), now) {
+                self.visibility.observe(now, observation);
+            }
         }
-        let (alerts, coach, mates, me, connected, err, rtt, last_gsi, callouts, note, update, enemy) = {
+        let (alerts, coach, mates, me, connected, err, rtt, last_gsi, dota_running, callouts, note, update, enemy, role, local_id, fight) = {
             let mut tm = self.team.lock().unwrap();
             tm.prune(now);
             // Stale enemy intel (script died, game ended) is dropped.
@@ -699,31 +817,198 @@ impl eframe::App for OverlayApp {
                 tm.last_error.clone(),
                 tm.rtt_ms,
                 tm.last_gsi,
+                tm.dota_running,
                 tm.callouts.iter().cloned().collect::<Vec<_>>(),
                 tm.notes.back().cloned(),
                 tm.update_available(),
                 tm.enemy.clone(),
+                self.role_override.or(tm.coaching.role).unwrap_or_default(),
+                tm.my_id,
+                crate::coach::team_mode(&tm, now),
             )
         };
+        let voice_enabled = crate::voice::enabled();
+        if voice_enabled && !self.voice_start_attempted {
+            self.voice_start_attempted = true;
+            let directory = self.cfg_path.with_file_name("").join(&self.cfg.overlay.kokoro_dir);
+            match crate::voice::Kokoro::start(&directory) {
+                Ok(worker) => self.kokoro = Some(worker),
+                Err(error) => tracing::warn!("Kokoro unavailable at {}: {error}", directory.display()),
+            }
+        }
         let in_match = me.as_ref().and_then(|m| m.state.as_ref()).is_some_and(|s| s.in_match());
+        if let Some(kokoro) = self.kokoro.as_ref().filter(|_| voice_enabled && in_match) {
+            use crate::voice::VoiceLine;
+
+            kokoro.prime(mates.iter().filter_map(|mate| mate.state.as_ref())
+                .map(|state| state.hero.as_str()).filter(|hero| !hero.is_empty())
+                .map(hero_display).collect());
+
+            let help = callouts.iter().rev().find(|c| c.kind == CalloutKind::Help
+                && local_id != Some(c.id)
+                && now.duration_since(c.at) < Duration::from_secs(3));
+            let caller = help.and_then(|c| mates.iter().find(|m| m.id == c.id));
+            let under_attack = mates.iter().filter(|m| m.under_attack(now)).min_by_key(|m| m.id);
+            let mut candidates = Vec::new();
+            if help.is_some() || under_attack.is_some() {
+                candidates.push(VoiceLine::MateNeedsHelp);
+            }
+            if !self.voice_demo && self.scenario.is_none() {
+                if let Some(e) = &enemy {
+                    let r = &e.roshan;
+                    if r.alive && r.max_health > 0 && r.health < r.max_health {
+                        candidates.push(VoiceLine::RoshanAttacked);
+                    }
+                    let advice = engage_advice(e);
+                    if !advice.ready.is_empty() {
+                        candidates.push(VoiceLine::EnemyUp);
+                    }
+                }
+                if mates.iter().filter(|m| m.status(now) == Status::Dead).count() >= 2 {
+                    candidates.push(VoiceLine::TeamDown);
+                }
+            }
+            match self.voice.due(now, &candidates) {
+                Some(VoiceLine::MateNeedsHelp) => {
+                    let teammate = if help.is_some() { caller } else { under_attack };
+                    let hero = teammate.and_then(|m| m.state.as_ref())
+                        .map(|s| s.hero.as_str()).filter(|hero| !hero.is_empty())
+                        .map(hero_display).unwrap_or_else(|| "Teammate".into());
+                    let position = help.filter(|c| c.x != 0.0 || c.y != 0.0).map(|c| (c.x, c.y))
+                        .or_else(|| teammate.filter(|m| m.status(now) != Status::Stale).and_then(Mate::pos));
+                    let side = me.as_ref().and_then(|m| m.state.as_ref())
+                        .map_or("", |state| state.team.as_str());
+                    kokoro.help(&hero, crate::voice::help_area(position, side));
+                }
+                Some(line) => kokoro.speak(line.text()),
+                None => {}
+            }
+        }
         let feed_status = FeedStatus::from_observations(
             last_gsi.map(|g| now.saturating_duration_since(g)),
             in_match,
-            self.dota_running,
+            dota_running,
         );
         let s = coach.scale;
         let ov = self.cfg.overlay.clone();
         let w = ov.width();
 
-        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
-            // Draggable in move mode and whenever the menu is open.
-            if self.edit || self.menu_open {
+        let help = callouts.iter().rev().find(|callout| {
+            callout.kind == CalloutKind::Help && local_id != Some(callout.id)
+                && now.duration_since(callout.at) < Duration::from_secs(5)
+        });
+        let my_state = me.as_ref().and_then(|mate| mate.state.as_ref());
+        let fight_visible = if let crate::coach::TeamMode::Fighting { x, y } = fight {
+            mates.iter().filter(|mate| {
+                self.visibility.hides(mate.id, now) && mate.under_attack(now)
+                    && mate.pos().is_some_and(|(mx, my)| (mx - x).hypot(my - y) <= 1600.0)
+            }).take(2).count() == 2
+        } else {
+            false
+        };
+        let cue = help.map(|callout| {
+            let hero = mates.iter().find(|mate| mate.id == callout.id)
+                .and_then(|mate| mate.state.as_ref()).map_or_else(|| callout.from.clone(), |st| hero_display(&st.hero));
+            let side = my_state.map_or("", |state| state.team.as_str());
+            let position = (callout.x != 0.0 || callout.y != 0.0).then_some((callout.x, callout.y));
+            let area = crate::voice::help_area(position, side);
+            let tp = match my_state.filter(|st| st.in_match() && st.alive).map(|st| st.tp_cooldown()) {
+                Some(Some(0)) => "your TP ready".into(),
+                Some(Some(seconds)) => format!("your TP in {seconds}s"),
+                Some(None) => "no TP available".into(),
+                None => "TP status unavailable".into(),
+            };
+            let area = area.map_or(String::new(), |area| format!(", {area}"));
+            format!("{hero} needs help{area} · {tp}")
+        }).or_else(|| {
+            if let crate::coach::TeamMode::Fighting { x, y } = fight {
+                if !fight_visible && matches!(role, CoachingRole::Mid | CoachingRole::SoftSupport | CoachingRole::HardSupport) {
+                    let state = my_state.filter(|state| state.alive)?;
+                    if let Some(area) = crate::voice::help_area(Some((x, y)), &state.team) {
+                        if state.tp_cooldown() == Some(0) {
+                            return Some(format!("Team fighting, {area} · your TP ready"));
+                        }
+                    }
+                }
+            }
+            if self.scenario.as_ref().is_some_and(|scenario| scenario.observed_bkb(now)) {
+                return matches!(role, CoachingRole::Carry | CoachingRole::Mid | CoachingRole::Offlane)
+                    .then(|| "Juggernaut used BKB · observed just now".into());
+            }
+            if let Some(ward) = enemy.as_ref().and_then(|intel| intel.wards.first()) {
+                let nearby = me.as_ref().and_then(Mate::pos)
+                    .is_some_and(|(x, y)| (x - ward.x).hypot(y - ward.y) < 1800.0);
+                if role.is_support() || nearby {
+                    let side = my_state.map_or("", |state| state.team.as_str());
+                    let area = crate::voice::help_area(Some((ward.x, ward.y)), side);
+                    return Some(area.map_or_else(|| "Observer spotted · bring detection".into(),
+                        |area| format!("Observer spotted {area} · bring detection")));
+                }
+            }
+            if !in_match || (!self.cfg.experimental && self.scenario.is_none()) { return None; }
+            let state = my_state.filter(|state| state.alive)?;
+            match role {
+                CoachingRole::Carry => advise(&self.db, state, &self.cfg.build_mood)
+                    .and_then(|advice| advice.next.map(|item| format!("{} · {} gold to go", item.name, advice.gold_needed))),
+                CoachingRole::Mid => {
+                    let next = 120 - state.clock.rem_euclid(120);
+                    (state.clock >= 300 && next <= 20).then(|| format!("Power rune in {next}s · check river"))
+                }
+                CoachingRole::Offlane => {
+                    let ult_ready = state.ultimate().is_some_and(|ult| ult.level > 0 && ult.cooldown == 0);
+                    (ult_ready && state.has_item("blink")).then(|| "Blink and ultimate ready · check follow-up".into())
+                }
+                CoachingRole::SoftSupport => {
+                    (state.ward_count().1 == 0 && !state.has_item("dust")).then(|| "No detection carried · check before rotating".into())
+                }
+                CoachingRole::HardSupport => {
+                    (state.ward_count().0 > 0).then(|| "Observer carried · ward on the next safe move".into())
+                }
+                CoachingRole::Neutral => None,
+            }
+        });
+
+        let frame = if self.scenario.is_some() {
+            egui::Frame::new().fill(Color32::from_rgb(17, 23, 29))
+        } else {
+            egui::Frame::NONE
+        };
+        egui::CentralPanel::default().frame(frame).show(ctx, |ui| {
+            if self.edit {
                 let r = ui.interact(ctx.screen_rect(), egui::Id::new("drag"), Sense::drag());
                 if r.drag_started() {
                     ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
                 }
             }
-            if self.hidden && !self.edit && !self.menu_open {
+            if let Some(cue) = &cue {
+                if !self.voice_demo || !self.hidden {
+                    egui::Frame::new().fill(t.track).corner_radius(7).inner_margin(8).show(ui, |ui| {
+                        ui.label(RichText::new(cue).color(t.warn).strong().size(12.0));
+                    });
+                }
+            }
+            if let Some(lesson) = self.scenario.as_ref().and_then(|scenario| scenario.review(role)) {
+                ui.label(RichText::new("Post-game review").color(t.accent).strong());
+                ui.label(lesson);
+                return;
+            }
+            if self.scenario.as_ref().is_some_and(|scenario| scenario.frames_uncertain()) {
+                ui.label(RichText::new("Camera uncertain · showing all health").color(t.muted));
+            }
+            if self.hidden && !self.board_held && !self.edit && !self.menu_open {
+                if !connected && err.is_some() && self.scenario.is_none() && !self.voice_demo {
+                    let recovery = if self.shortcut_registered(crate::hotkeys::SETTINGS_FALLBACK, Action::Menu) {
+                        crate::hotkeys::SETTINGS_FALLBACK
+                    } else if self.shortcut_registered(&self.cfg.hotkeys.menu, Action::Menu) {
+                        &self.cfg.hotkeys.menu
+                    } else {
+                        "notification-area icon"
+                    };
+                    egui::Frame::new().fill(t.track).corner_radius(7).inner_margin(8).show(ui, |ui| {
+                        ui.label(RichText::new(format!("Team server disconnected · {} for details", forms::key_label(recovery)))
+                            .color(t.warn).size(11.0));
+                    });
+                }
                 return;
             }
             // Entrance: fade in and glide in from the screen edge it sits on.
@@ -739,7 +1024,7 @@ impl eframe::App for OverlayApp {
             ui.set_opacity(intro);
             let painter = ui.painter().clone();
             let bg = painter.add(Shape::Noop);
-            let outer = Rect::from_min_size(ui.max_rect().min + Vec2::new(4.0, 4.0) + slide, Vec2::new(w - 8.0, 10.0));
+            let outer = Rect::from_min_size(Pos2::new(ui.max_rect().left(), ui.cursor().min.y) + Vec2::new(4.0, 4.0) + slide, Vec2::new(w - 8.0, 10.0));
             let inner_rect = outer.shrink2(Vec2::new(12.0, 10.0));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(inner_rect.min, Vec2::new(inner_rect.width(), H))));
             let ui = &mut child;
@@ -778,11 +1063,19 @@ impl eframe::App for OverlayApp {
             }
             if self.edit {
                 one_line(ui, RichText::new(format!("MOVE: drag me, then press {}", forms::key_label(&self.cfg.hotkeys.edit_mode))).color(t.warn).size(11.0).strong());
-            } else if self.menu_open {
-                one_line(ui, RichText::new("Drag to move me; saved when the menu closes").color(t.accent).size(11.0).strong());
             }
-            if now.duration_since(self.started) < Duration::from_secs(25) && !self.menu_open {
-                one_line(ui, RichText::new(format!("{} menu  ·  {} hide", forms::key_label(&self.cfg.hotkeys.menu), forms::key_label(&self.cfg.hotkeys.toggle))).color(t.accent).size(10.5));
+            if self.scenario.is_none() && now.duration_since(self.started) < Duration::from_secs(25) && !self.menu_open {
+                let menu = if self.shortcut_registered(crate::hotkeys::SETTINGS_FALLBACK, Action::Menu) {
+                    crate::hotkeys::SETTINGS_FALLBACK
+                } else {
+                    &self.cfg.hotkeys.menu
+                };
+                let board = if self.shortcut_registered(crate::hotkeys::BOARD_FALLBACK, Action::Toggle) {
+                    crate::hotkeys::BOARD_FALLBACK
+                } else {
+                    &self.cfg.hotkeys.toggle
+                };
+                one_line(ui, RichText::new(format!("{} settings  ·  {} board", forms::key_label(menu), forms::key_label(board))).color(t.accent).size(10.5));
             }
             if update {
                 one_line(ui, RichText::new("Update available - see menu > About").color(t.accent).size(10.5));
@@ -791,8 +1084,18 @@ impl eframe::App for OverlayApp {
                 one_line(ui, RichText::new(format!("hotkey {e}")).color(t.dim).size(9.5));
             }
 
+            // UMBRELLA: fight-blocking intel from the host's bridge.
+            if let Some(e) = enemy.as_ref().filter(|e| ov.show_enemy && !e.heroes.is_empty()) {
+                let adv = engage_advice(e);
+                if !adv.ready.is_empty() {
+                    ui.add_space(2.0);
+                    ui.label(RichText::new(format!("ENEMY UP: {}", adv.ready.join(" · "))).color(t.warn).strong().size(11.5));
+                }
+            }
+
             // One big instruction.
-            if let Some((text, sev)) = &coach.banner {
+            if let Some((text, sev)) = coach.banner.as_ref()
+                .filter(|(text, _)| !fight_visible || !text.starts_with("TEAM FIGHTING")) {
                 let c = if *sev == Severity::Danger { t.bad } else { t.warn };
                 ui.add_space(3.0);
                 egui::Frame::new().fill(c.gamma_multiply(0.18)).stroke(Stroke::new(1.0_f32, c.gamma_multiply(0.6))).corner_radius(7.0).inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
@@ -801,7 +1104,9 @@ impl eframe::App for OverlayApp {
                 });
             }
             // Alerts: at most three, short.
-            for a in alerts.iter().take(3) {
+            for a in alerts.iter().filter(|alert| {
+                help.is_none_or(|callout| !alert.text.starts_with(&callout.from))
+            }).take(3) {
                 let (c, size) = match a.severity {
                     Severity::Danger => (t.bad, 12.5),
                     Severity::Warn => (t.warn, 11.5),
@@ -820,6 +1125,7 @@ impl eframe::App for OverlayApp {
                     let tps = live.iter().filter(|s| s.tp_cooldown() == Some(0)).count();
                     let dead = live.iter().filter(|s| !s.alive).count();
                     let obs: u32 = live.iter().map(|s| s.ward_count().0).sum();
+                    let enemy_wards = enemy.as_ref().map(|e| e.wards.len()).unwrap_or(0);
                     ui.add_space(3.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
@@ -829,6 +1135,9 @@ impl eframe::App for OverlayApp {
                             chip(ui, &t, &format!("{dead} dead"), t.bad);
                         }
                         chip(ui, &t, &format!("{obs} obs"), if obs > 0 { t.warn } else { t.dim });
+                        if ov.show_enemy_wards && enemy_wards > 0 {
+                            chip(ui, &t, &format!("{enemy_wards} enemy wards"), if enemy_wards > 0 { t.warn } else { t.dim });
+                        }
                     });
                 }
             }
@@ -837,7 +1146,8 @@ impl eframe::App for OverlayApp {
             // Teammates first; your own row always last, so nobody mistakes
             // the top name for a call-out about them.
             for m in &mates {
-                if ov.compact() { row_compact(ui, &t, m, now, false) } else { row_detailed(ui, &t, m, now, false) }
+                let hide_hp = ov.hide_visible_health && self.visibility.hides(m.id, now);
+                if ov.compact() { row_compact(ui, &t, m, now, false, hide_hp) } else { row_detailed(ui, &t, m, now, false, hide_hp) }
             }
             if mates.is_empty() && connected {
                 one_line(ui, RichText::new("No teammates online yet").color(t.dim).size(10.5));
@@ -847,13 +1157,24 @@ impl eframe::App for OverlayApp {
                     ui.add_space(2.0);
                     separator(ui, &t);
                 }
-                if ov.compact() { row_compact(ui, &t, me, now, true) } else { row_detailed(ui, &t, me, now, true) }
+                if ov.compact() { row_compact(ui, &t, me, now, true, false) } else { row_detailed(ui, &t, me, now, true, false) }
             }
 
             if let Some(e) = enemy.as_ref().filter(|e| ov.show_enemy && !coach.focus && !e.heroes.is_empty()) {
                 ui.add_space(4.0);
                 separator(ui, &t);
-                enemy_panel(ui, &t, e);
+                if role == CoachingRole::Carry {
+                    let first = &e.heroes[0];
+                    let tracked = e.heroes.iter().find(|h| self.matchup_hero.as_deref() == Some(h.hero.as_str())).unwrap_or(first);
+                    let label = hero_display(&tracked.hero);
+                    egui::ComboBox::from_id_salt("matchup").selected_text(format!("Tracking {label}")).show_ui(ui, |ui| {
+                        for hero in &e.heroes {
+                            ui.selectable_value(&mut self.matchup_hero, Some(hero.hero.clone()), hero_display(&hero.hero));
+                        }
+                    });
+                    ui.label(format!("{} · level {} observed", label, tracked.level));
+                }
+                enemy_panel(ui, &t, e, me.as_ref().and_then(|m| m.state.as_ref()).map(|s| s.hero.clone()));
             }
 
             if ov.show_radar && !coach.focus {
@@ -862,7 +1183,12 @@ impl eframe::App for OverlayApp {
             }
 
             // Build help.
-            if ov.show_build && !coach.focus {
+            if ov.show_build && !coach.focus && role.is_support() && in_match {
+                separator(ui, &t);
+                ui.label(RichText::new("Support items").color(t.accent).strong());
+                ui.label("Force Staff for repositioning · Glimmer Cape against magic damage");
+            }
+            if ov.show_build && !coach.focus && !role.is_support() && role != CoachingRole::Neutral {
                 if let Some(st) = me.as_ref().and_then(|m| m.state.as_ref()) {
                     if let Some(adv) = advise(&self.db, st, &self.cfg.build_mood) {
                         ui.add_space(4.0);
@@ -911,9 +1237,8 @@ impl eframe::App for OverlayApp {
             let used = ui.min_rect();
             let panel = Rect::from_min_max(outer.min, Pos2::new(outer.max.x, used.max.y + 10.0));
             let mut shapes = theme::panel(panel, &t, ov.opacity, 12.0);
-            if self.edit || self.menu_open {
-                let c = if self.edit { t.warn } else { t.accent };
-                shapes.push(Shape::Rect(egui::epaint::RectShape::stroke(panel, CornerRadius::same(12), Stroke::new(2.0_f32, c), egui::StrokeKind::Outside)));
+            if self.edit {
+                shapes.push(Shape::Rect(egui::epaint::RectShape::stroke(panel, CornerRadius::same(12), Stroke::new(2.0_f32, t.warn), egui::StrokeKind::Outside)));
             }
             painter.set(bg, Shape::Vec(shapes));
         });
@@ -929,8 +1254,7 @@ impl eframe::App for OverlayApp {
             width: self.cfg.overlay.width() * self.cfg.overlay.scale,
             on_right: self.cfg.overlay.x > self.screen_w(ctx) / 2.0,
         };
-        let (relay, key) = (self.cfg.relay.clone(), self.cfg.key.clone());
-        self.card.show(ctx, &self.team, &t, &place, &relay, &key);
+        self.card.show(ctx, &self.team, &t, &place, &self.cfg.relay, &self.cfg.key);
     }
 }
 
@@ -1012,7 +1336,7 @@ fn ult_tp_chips(ui: &mut egui::Ui, t: &Theme, st: &protocol::PlayerState) {
 /// Two lines per player:
 ///   ● Name  Lina 14                     ULT  TP
 ///   [=========-----]  BKB  Blink  W2
-fn row_detailed(ui: &mut egui::Ui, t: &Theme, m: &Mate, now: Instant, is_me: bool) {
+fn row_detailed(ui: &mut egui::Ui, t: &Theme, m: &Mate, now: Instant, is_me: bool, hide_hp: bool) {
     let status = m.status(now);
     let st = m.state.as_ref().filter(|s| s.in_match());
     ui.add_space(2.0);
@@ -1069,7 +1393,11 @@ fn row_detailed(ui: &mut egui::Ui, t: &Theme, m: &Mate, now: Instant, is_me: boo
             _ => t.good,
         };
         let w = 104.0;
-        let r = bar(ui, t, st.hp_frac(), hp_color, w, 7.0);
+        let r = if hide_hp {
+            ui.allocate_exact_size(Vec2::new(w, 7.0), Sense::hover()).0
+        } else {
+            bar(ui, t, st.hp_frac(), hp_color, w, 7.0)
+        };
         // Thin mana line under the health bar.
         let mr = Rect::from_min_size(Pos2::new(r.left(), r.bottom() + 1.5), Vec2::new(w * st.mana_frac().clamp(0.0, 1.0), 2.0));
         ui.painter().rect_filled(mr, CornerRadius::same(1), t.mana);
@@ -1089,7 +1417,7 @@ fn row_detailed(ui: &mut egui::Ui, t: &Theme, m: &Mate, now: Instant, is_me: boo
 }
 
 /// `● Name  [====    ]  ULT  TP  W2  BKB`
-fn row_compact(ui: &mut egui::Ui, t: &Theme, m: &Mate, now: Instant, is_me: bool) {
+fn row_compact(ui: &mut egui::Ui, t: &Theme, m: &Mate, now: Instant, is_me: bool, hide_hp: bool) {
     let status = m.status(now);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
@@ -1122,7 +1450,11 @@ fn row_compact(ui: &mut egui::Ui, t: &Theme, m: &Mate, now: Instant, is_me: bool
             Status::Low => t.warn,
             _ => t.good,
         };
-        bar(ui, t, st.hp_frac(), hp_color, 40.0, 5.0);
+        if hide_hp {
+            ui.allocate_exact_size(Vec2::new(40.0, 5.0), Sense::hover());
+        } else {
+            bar(ui, t, st.hp_frac(), hp_color, 40.0, 5.0);
+        }
         ult_tp_chips(ui, t, st);
         if let Some(it) = st.items.iter().find(|i| is_key_item(&i.name)) {
             chip(ui, t, &item_short(&it.name), if it.cooldown == 0 { t.warn } else { t.dim });
@@ -1137,7 +1469,7 @@ fn world_to_radar(r: Rect, x: f32, y: f32) -> Pos2 {
 }
 
 /// Enemy draft, key items and map state from the in-game bridge.
-fn enemy_panel(ui: &mut egui::Ui, t: &Theme, e: &protocol::EnemyInfo) {
+fn enemy_panel(ui: &mut egui::Ui, t: &Theme, e: &protocol::EnemyInfo, my_hero: Option<String>) {
     ui.label(RichText::new("ENEMY").size(9.5).strong().color(t.dim));
     for h in &e.heroes {
         if !h.alive {
@@ -1159,9 +1491,6 @@ fn enemy_panel(ui: &mut egui::Ui, t: &Theme, e: &protocol::EnemyInfo) {
             if h.magic_immune {
                 chip(ui, t, "BKB", t.warn);
             }
-            if h.smoked {
-                chip(ui, t, "smoked", t.dim);
-            }
             if h.stunned {
                 chip(ui, t, "stunned", t.warn);
             }
@@ -1170,22 +1499,50 @@ fn enemy_panel(ui: &mut egui::Ui, t: &Theme, e: &protocol::EnemyInfo) {
             }
         });
     }
-    let mut line = String::new();
-    if e.roshan.alive {
-        line.push_str(&format!("Roshan {}%", (e.roshan.health as f64 / e.roshan.max_health.max(1) as f64 * 100.0).round() as u32));
-    } else {
-        line.push_str("Roshan dead");
+    // Roshan: which pit it is in, whether it is being attacked, alive or dead.
+    let roshan = roshan_line(e);
+    if !roshan.is_empty() {
+        ui.label(RichText::new(roshan).color(t.muted).size(10.5));
     }
     let runes_on = e.runes.iter().filter(|r| r.available_in == 0).count();
     if runes_on > 0 {
-        line.push_str(&format!(" · {runes_on} rune(s) on the ground"));
+        ui.label(RichText::new(format!("{runes_on} rune(s) on the ground")).color(t.muted).size(10.5));
     }
     if !e.courier.state.is_empty() && e.courier.state != "ok" {
-        line.push_str(&format!(" · courier {}", e.courier.state));
+        ui.label(RichText::new(format!("courier {}", e.courier.state)).color(t.muted).size(10.5));
     }
-    if !line.is_empty() {
-        ui.label(RichText::new(line).color(t.muted).size(10.5));
+    // Fight advice: enemy BKB / Glimmer / Shadow ready, or a smoke we can't see.
+    let adv = engage_advice(e);
+    if !adv.ready.is_empty() {
+        ui.label(RichText::new(format!("Enemy up: {}", adv.ready.join(", "))).color(t.warn).size(10.5).strong());
     }
+    // Counter-pick: which of the enemy heroes beat my hero.
+    if let Some(h) = my_hero.as_ref().filter(|h| !h.is_empty()) {
+        let counters = crate::counters::counters_for(h);
+        for e in &e.heroes {
+            if let Some(c) = counters.iter().find(|c| c.hero == e.hero) {
+                ui.label(RichText::new(format!("{} counters you: {}", hero_display(&e.hero), c.reason)).color(t.dim).size(10.0));
+            }
+        }
+    }
+}
+
+/// Roshan pit + state from the bridge. The pit is a fixed map location; we
+/// report which one and whether the fight is happening right now.
+fn roshan_line(e: &protocol::EnemyInfo) -> String {
+    let r = &e.roshan;
+    if !r.alive {
+        return "Roshan dead".into();
+    }
+    // Roshan's pit: mid-river, slightly toward the Dire side.
+    let pit = if r.x >= 0.0 { "Dire pit" } else { "Radiant pit" };
+    // "Attacked" = its health is below full, i.e. someone is on it.
+    let attacked = r.max_health > 0 && r.health < r.max_health;
+    let mut s = format!("Roshan {pit}");
+    if attacked {
+        s.push_str(" - being attacked");
+    }
+    s
 }
 
 fn radar(ui: &mut egui::Ui, t: &Theme, me: Option<&Mate>, mates: &[Mate], callouts: &[crate::team::CalloutEv], now: Instant, max: f32, enemy: Option<&protocol::EnemyInfo>) {
@@ -1198,20 +1555,35 @@ fn radar(ui: &mut egui::Ui, t: &Theme, me: Option<&Mate>, mates: &[Mate], callou
     let pulse = (protocol::now_ms() % 800) as f32 / 800.0 * 5.0;
     for c in callouts {
         if now.duration_since(c.at).as_secs_f32() < 8.0 && (c.x != 0.0 || c.y != 0.0) {
-            p.circle_stroke(world_to_radar(r, c.x, c.y), 5.0 + pulse, Stroke::new(1.5_f32, t.warn));
+            if !c.x.is_finite() || !c.y.is_finite() {
+                continue;
+            }
+            let pos = world_to_radar(r, c.x, c.y);
+            let color = match c.kind {
+                CalloutKind::Help => t.bad,
+                CalloutKind::Retreat => t.warn,
+                _ => t.accent,
+            };
+            p.circle_stroke(pos, 5.0 + pulse, Stroke::new(1.5_f32, color));
+            if c.kind == CalloutKind::Help {
+                p.circle_stroke(pos, 8.0 + pulse, Stroke::new(1.5_f32, color));
+            }
         }
     }
-    // Enemy wards from the in-game bridge: green = observer, orange = Sentry.
+    // Enemy wards from the in-game bridge: blue = Sentry, orange = Observer (in-game colors).
     if let Some(e) = enemy {
         for wd in &e.wards {
-            let c = if wd.kind == "sentry" { t.warn } else { t.good };
+            let c = if wd.kind == "sentry" { t.mana } else { t.warn };
             p.circle_filled(world_to_radar(r, wd.x, wd.y), 2.5, c.gamma_multiply(0.8));
         }
     }
     let draw = |m: &Mate, is_me: bool| {
-        let Some(st) = m.state.as_ref().filter(|s| s.in_match() && s.has_pos) else { return };
-        let pos = world_to_radar(r, st.x, st.y);
         let status = m.status(now);
+        if matches!(status, Status::Stale | Status::Dead) {
+            return;
+        }
+        let Some((x, y)) = m.pos().filter(|(x, y)| x.is_finite() && y.is_finite()) else { return };
+        let pos = world_to_radar(r, x, y);
         if status == Status::UnderAttack {
             p.circle_stroke(pos, 4.0 + pulse, Stroke::new(1.5_f32, t.bad));
         }

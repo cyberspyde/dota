@@ -35,16 +35,19 @@ use std::{
 use tracing::{info, warn};
 
 const SITE: &str = include_str!("site.html");
-const AGENT_EXE: &str = "cyberspyde-agent.exe";
+
 
 type App = Arc<AppState>;
 
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/", get(|| async { Html(SITE) }))
-        .route("/download/cyberspyde-agent.exe", get(download))
+        .route(protocol::AGENT_DOWNLOAD_PATH, get(download))
+        .route(protocol::AGENT_INFO_PATH, get(info_api))
         .route("/assets/{name}", get(asset))
-        .route("/api/info", get(info_api))
+        // Existing split builds can upgrade into the unified executable.
+        .route("/download/{legacy}", get(download_legacy))
+        .route("/api/info/{*legacy}", get(info_legacy))
         .route("/api/matches", get(matches))
         .route("/api/matches/{id}", get(match_one))
         .route("/api/matches/{id}/review", post(rereview))
@@ -60,12 +63,23 @@ fn deny() -> Response {
     (StatusCode::UNAUTHORIZED, Json(serde_json::json!({ "error": "team key required" }))).into_response()
 }
 
+async fn download_legacy(State(app): State<App>, Path(name): Path<String>) -> Response {
+    if matches!(name.as_str(), "cyberspyde-agent-host.exe" | "cyberspyde-agent-client.exe" |
+        "cyberspyde-agent-host-beta.exe" | "cyberspyde-agent-client-beta.exe" | "cyberspyde-agent-beta.exe") {
+        download(State(app)).await
+    } else {
+        StatusCode::NOT_FOUND.into_response()
+    }
+}
+
 async fn download(State(app): State<App>) -> Response {
-    match tokio::fs::read(app.public.join(AGENT_EXE)).await {
+    let filename = protocol::AGENT_FILENAME;
+    let disposition = format!("attachment; filename=\"{}\"", filename);
+    match tokio::fs::read(app.public.join(filename)).await {
         Ok(bytes) => (
             [
                 (header::CONTENT_TYPE, "application/vnd.microsoft.portable-executable"),
-                (header::CONTENT_DISPOSITION, "attachment; filename=\"cyberspyde-agent.exe\""),
+                (header::CONTENT_DISPOSITION, &disposition),
                 (header::CACHE_CONTROL, "no-cache"),
             ],
             bytes,
@@ -106,11 +120,13 @@ struct Info {
 }
 
 /// (modified time, size, hash) of the published agent, so it is hashed once per publish.
-static AGENT_HASH: std::sync::Mutex<Option<(std::time::SystemTime, u64, String)>> = std::sync::Mutex::new(None);
+type CachedHash = (std::time::SystemTime, u64, String);
+static AGENT_HASH: std::sync::LazyLock<std::sync::Mutex<HashMap<std::path::PathBuf, CachedHash>>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(HashMap::new()));
 
 async fn agent_hash(path: &std::path::Path, meta: &std::fs::Metadata) -> String {
     let modified = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
-    if let Some((m, n, h)) = AGENT_HASH.lock().unwrap().as_ref() {
+    if let Some((m, n, h)) = AGENT_HASH.lock().unwrap().get(path) {
         if *m == modified && *n == meta.len() {
             return h.clone();
         }
@@ -118,26 +134,42 @@ async fn agent_hash(path: &std::path::Path, meta: &std::fs::Metadata) -> String 
     let Ok(bytes) = tokio::fs::read(path).await else { return String::new() };
     use sha2::Digest;
     let h: String = sha2::Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
-    *AGENT_HASH.lock().unwrap() = Some((modified, meta.len(), h.clone()));
+    AGENT_HASH.lock().unwrap().insert(path.to_path_buf(), (modified, meta.len(), h.clone()));
     h
 }
 
-async fn info_api(State(app): State<App>) -> Json<Info> {
-    let path = app.public.join(AGENT_EXE);
-    let meta = tokio::fs::metadata(&path).await.ok();
-    let version = tokio::fs::read_to_string(app.public.join("version.txt")).await.unwrap_or_default();
+pub(crate) fn published_version(public: &std::path::Path) -> String {
+    if !public.join(protocol::AGENT_FILENAME).is_file() {
+        return String::new();
+    }
+    std::fs::read_to_string(public.join("version.txt")).unwrap_or_default().trim().to_owned()
+}
+
+async fn info_legacy(State(app): State<App>, Path(name): Path<String>) -> Response {
+    if matches!(name.as_str(), "host" | "client" | "beta" | "beta/host" | "beta/client") {
+        info_api(State(app)).await
+    } else {
+        StatusCode::NOT_FOUND.into_response()
+    }
+}
+
+async fn info_api(State(app): State<App>) -> Response {
+    let path = app.public.join(protocol::AGENT_FILENAME);
+    let meta = tokio::fs::metadata(&path).await.ok().filter(|m| m.is_file());
+    let version = published_version(&app.public);
     let sha256 = match &meta {
         Some(m) => agent_hash(&path, m).await,
         None => String::new(),
     };
-    Json(Info {
-        version: version.trim().to_string(),
+    let available = meta.is_some() && !version.is_empty() && !sha256.is_empty();
+    ([(header::CACHE_CONTROL, "no-store")], Json(Info {
+        version,
         size: meta.as_ref().map(|m| m.len()).unwrap_or(0),
-        available: meta.is_some(),
+        available,
         sha256,
         live_matches: app.recorder.lock().unwrap().live_ids().len(),
         matches: app.store.list().len(),
-    })
+    })).into_response()
 }
 
 async fn matches(State(app): State<App>, h: HeaderMap) -> Response {

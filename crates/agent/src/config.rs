@@ -21,11 +21,10 @@ pub struct Config {
     pub gsi_port: u16,
     /// Shared secret between Dota and this agent (written into the GSI cfg).
     pub gsi_token: String,
-    /// Local port the in-game enemy bridge posts enemy intel to (0 = off).
-    /// No token: it is a localhost-only port, so any bridge that posts there
-    /// is trusted — just drop the bridge into the game's scripts folder.
-    #[serde(default = "default_enemy_port")]
-    pub enemy_port: u16,
+    /// Host a team room on the local network. Restart after changing this.
+    pub host_lan: bool,
+    /// Enable optional early-access coaching cues.
+    pub experimental: bool,
     /// Optional override, e.g. "D:/SteamLibrary/steamapps/common/dota 2 beta".
     pub dota_path: String,
     /// Preferred build mood from the build database when a hero has several.
@@ -57,6 +56,13 @@ pub struct OverlayConfig {
     pub show_notes: bool,
     /// Enemy intel from the in-game bridge (draft, items, wards, Roshan).
     pub show_enemy: bool,
+    /// Enemy ward count chip in the team summary line (useful for supports).
+    pub show_enemy_wards: bool,
+    /// Automatic English voice callouts (Roshan attacked, lane needs help).
+    pub voice_enabled: bool,
+    pub hide_visible_health: bool,
+    /// Kokoro runtime directory, absolute or relative to agent.toml.
+    pub kokoro_dir: PathBuf,
     /// Where the menu opens (logical pixels); negative = centred on screen.
     pub menu_x: f32,
     pub menu_y: f32,
@@ -87,6 +93,7 @@ pub struct HotkeyConfig {
     pub toggle: String,
     /// Opens the settings menu.
     pub menu: String,
+    pub hold_board: String,
 }
 
 impl Default for Config {
@@ -98,7 +105,8 @@ impl Default for Config {
             key: String::new(),
             gsi_port: 4646,
             gsi_token: random_token(),
-            enemy_port: 0,
+            host_lan: false,
+            experimental: false,
             dota_path: String::new(),
             build_mood: String::new(),
             overlay: OverlayConfig::default(),
@@ -123,6 +131,10 @@ impl Default for OverlayConfig {
             show_summary: true,
             show_notes: true,
             show_enemy: true,
+            show_enemy_wards: true,
+            voice_enabled: true,
+            hide_visible_health: false,
+            kokoro_dir: PathBuf::from("kokoro"),
             menu_x: -1.0,
             menu_y: -1.0,
         }
@@ -143,12 +155,9 @@ impl Default for HotkeyConfig {
             edit_mode: "Numpad0".into(),
             toggle: "NumpadDecimal".into(),
             menu: "NumpadMultiply".into(),
+            hold_board: "NumpadAdd".into(),
         }
     }
-}
-
-fn default_enemy_port() -> u16 {
-    4647
 }
 
 fn random_token() -> String {
@@ -190,4 +199,10 @@ pub fn save(path: &Path, cfg: &Config) -> Result<(), String> {
          # Hotkey names: Numpad0-9, F1-F12, KeyA, Digit1, with modifiers like \"ctrl+shift+KeyH\".\n\n{body}"
     );
     std::fs::write(path, text).map_err(|e| format!("write {}: {e}", path.display()))
+}
+
+impl Config {
+    pub fn connection_url(&self) -> &str {
+        if self.host_lan { "ws://127.0.0.1:4747/ws" } else { &self.relay }
+    }
 }

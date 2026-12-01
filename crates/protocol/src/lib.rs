@@ -58,6 +58,10 @@ pub struct EnemyHero {
     pub magic_immune: bool,
     pub smoked: bool,
     pub stunned: bool,
+    /// Has a sentry ward available (carried or placed) - can see smokes.
+    pub has_sentry: bool,
+    /// Has a dust of revelation available - can see smokes.
+    pub has_dust: bool,
 }
 
 /// An enemy ward we can see through the helper.
@@ -105,6 +109,28 @@ pub struct Courier {
     pub y: f32,
     /// "idle" | "moving" | "stashed" | "dead".
     pub state: String,
+}
+
+/// Items explicitly reported ready in an eligible enemy snapshot.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EngageAdvice {
+    pub ready: Vec<String>,
+}
+
+pub fn engage_advice(e: &EnemyInfo) -> EngageAdvice {
+    let mut ready = Vec::new();
+    for item in e.heroes.iter().filter(|hero| hero.alive).flat_map(|hero| &hero.items) {
+        let label = match (item.name.as_str(), item.cooldown) {
+            ("black_king_bar", 0) => "BKB",
+            ("glimmer_cape", 0) => "Glimmer",
+            ("invis_sword", 0) => "Shadow",
+            _ => continue,
+        };
+        if !ready.iter().any(|existing| existing == label) {
+            ready.push(label.to_owned());
+        }
+    }
+    EngageAdvice { ready }
 }
 
 /// Everything the in-game bridge can read about the enemy team and the map.
@@ -178,6 +204,11 @@ pub struct PlayerState {
 
 /// Agent build version, shown on the site and used for update checks.
 pub const AGENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The player role a release is built for.
+pub const AGENT_FILENAME: &str = "cyberspyde-agent.exe";
+pub const AGENT_DOWNLOAD_PATH: &str = "/download/cyberspyde-agent.exe";
+pub const AGENT_INFO_PATH: &str = "/api/info";
 
 pub const GAME_IN_PROGRESS: &str = "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS";
 pub const GAME_PRE_GAME: &str = "DOTA_GAMERULES_STATE_PRE_GAME";
@@ -297,9 +328,31 @@ pub enum Feature {
     Unknown,
 }
 
+/// The role assignment shared only with its player.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CoachingRole {
+    Carry,
+    Mid,
+    Offlane,
+    SoftSupport,
+    HardSupport,
+    #[default]
+    #[serde(other)]
+    Neutral,
+}
+
+impl CoachingRole {
+    pub fn is_support(self) -> bool {
+        matches!(self, Self::SoftSupport | Self::HardSupport)
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Coaching {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<CoachingRole>,
     pub features: Vec<Feature>,
     /// Alert text size multiplier; 0 means 1.0.
     pub alert_scale: f32,
@@ -395,6 +448,21 @@ pub enum ServerMsg {
         /// Newest agent on the download page, e.g. "0.2.0" (empty if unknown).
         #[serde(default)]
         latest_agent: String,
+        /// Optional so older relays and agents remain compatible.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        latest_beta_agent: String,
+        /// Newest host-role agent on the download page.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        latest_host_agent: String,
+        /// Newest client-role agent on the download page.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        latest_client_agent: String,
+        /// Newest host-role beta agent on the download page.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        latest_host_beta_agent: String,
+        /// Newest client-role beta agent on the download page.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        latest_client_beta_agent: String,
     },
     Joined {
         member: MemberInfo,
@@ -665,5 +733,34 @@ mod tests {
         assert_eq!(hero_display("nevermore"), "Shadow Fiend");
         assert_eq!(hero_display("crystal_maiden"), "Crystal Maiden");
         assert_eq!(item_short("black_king_bar"), "BKB");
+    }
+
+    #[test]
+    fn engage_advice_flags_enemy_items() {
+        let mut e = EnemyInfo::default();
+        e.heroes = vec![
+            EnemyHero {
+                hero: "juggernaut".into(),
+                alive: true,
+                magic_immune: true,
+                items: vec![Item { name: "black_king_bar".into(), cooldown: 18, ..Default::default() }],
+                ..Default::default()
+            },
+            EnemyHero {
+                hero: "lich".into(),
+                alive: true,
+                items: vec![Item { name: "glimmer_cape".into(), ..Default::default() }],
+                ..Default::default()
+            },
+            EnemyHero {
+                hero: "tiny".into(),
+                alive: true,
+                items: vec![Item { name: "invis_sword".into(), ..Default::default() }],
+                ..Default::default()
+            },
+            EnemyHero { hero: "lina".into(), alive: false, magic_immune: true, ..Default::default() },
+        ];
+        let a = engage_advice(&e);
+        assert_eq!(a.ready, vec!["Glimmer".to_string(), "Shadow".to_string()]);
     }
 }

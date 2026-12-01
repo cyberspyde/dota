@@ -11,7 +11,7 @@ use crate::analysis::MatchReport;
 use serde_json::json;
 use std::time::Duration;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct AiConfig {
     /// "codex", "ollama" or "off".
     pub provider: String,
@@ -87,20 +87,20 @@ fn compact(r: &MatchReport) -> serde_json::Value {
 
 pub fn prompt(r: &MatchReport, language: &str) -> String {
     format!(
-        "You are the brutally honest but friendly coach of a 5-friend Dota 2 team. \
-         Their main problem is team coordination, and they read this together to learn as a team. \
+        "You are a professional Dota 2 coach reviewing a 5-friend team's game. \
+         They are serious about improving and aim to be pro-level players. \
+         They read this together after the game to learn as a team.\n\
          Below are facts from their last game: how each player helped the team, not Dota's scoreboard. \
          'replay' facts come from the real replay, 'measured' from their own tracking app, \
          'estimate' are rough. Where a fact says better/worse than usual, that compares with the \
          player's own earlier games.\n\n\
-         Write in {language}, plain text, **bold** names only, under 380 words, no preamble:\n\
-         HELPED MOST: who did the most for the team and the exact moments that show it.\n\
-         WORST MOVES: the 2-3 worst actions of the game, each with the player, the game time and why it hurt the team.\n\
-         EVERYONE: for each player in the given order, one line: what to repeat or what to fix next game; \
-         mention it when they were clearly better or worse than their usual.\n\
-         TEAM LESSON: one thing all five should do differently next game.\n\
-         Be specific, use the numbers, tease a little like friends do, never insult. Never invent \
-         facts that are not in the report. Only compare with a player's usual where a fact says \
+         Write in {language}, plain text, **bold** names only, under 400 words, no preamble:\n\
+         HELPED MOST: who did the most for the team. Name the exact moments (game time, what they did, why it mattered to the team's win probability).\n\
+         WORST MOVES: the 2-3 worst actions of the game. For each: the player, the exact game time, what they did, what they should have done instead, and why the alternative was better (positioning, timing, resource management, or team coordination).\n\
+         EVERYONE: for each player in the given order, one line: the single most important thing to repeat or fix next game. Be specific — name the skill, item, or decision. Mention when they were clearly better or worse than their usual.\n\
+         TEAM LESSON: one concrete thing all five should do differently next game. Frame it as a rule they can remember (e.g. 'never split before 10k gold difference', 'always stack the weak side first').\n\
+         Be specific, use the numbers, explain the WHY behind each suggestion. Tease a little like friends do, never insult. \
+         Never invent facts that are not in the report. Only compare with a player's usual where a fact says \
          'better than usual' or 'worse than usual'; without that, say nothing about their usual.\n\nREPORT:\n{}",
         serde_json::to_string_pretty(&compact(r)).unwrap_or_default()
     )

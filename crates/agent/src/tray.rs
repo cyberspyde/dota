@@ -17,16 +17,19 @@ use windows_sys::Win32::{
 const CALLBACK: u32 = WM_APP + 1;
 const OPEN: u32 = 1;
 const EXIT: u32 = 2;
+const TOGGLE_BOARD: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     OpenSettings,
+    ToggleBoard,
     Exit,
 }
 
 fn menu_action(id: u32) -> Option<Action> {
     match id {
         OPEN => Some(Action::OpenSettings),
+        TOGGLE_BOARD => Some(Action::ToggleBoard),
         EXIT => Some(Action::Exit),
         _ => None,
     }
@@ -161,6 +164,7 @@ unsafe fn show_menu(hwnd: HWND, coords: Option<POINT>) -> Option<Action> {
         return None;
     }
     let added = AppendMenuW(menu, MF_STRING, OPEN as usize, wide("Open settings").as_ptr()) != 0
+        && AppendMenuW(menu, MF_STRING, TOGGLE_BOARD as usize, wide("Show / hide team board").as_ptr()) != 0
         && AppendMenuW(menu, MF_STRING, EXIT as usize, wide("Exit app").as_ptr()) != 0;
     let action = if added {
         SetForegroundWindow(hwnd);
@@ -224,6 +228,7 @@ mod tests {
     fn tray_exit_is_not_replaced_by_open_or_cancel() {
         let actions = Actions::default();
         assert_eq!(menu_action(0), None); // Dismissing the menu does not exit.
+        assert_eq!(menu_action(TOGGLE_BOARD), Some(Action::ToggleBoard));
         actions.push(menu_action(OPEN).unwrap());
         actions.push(menu_action(EXIT).unwrap());
         actions.push(menu_action(OPEN).unwrap());

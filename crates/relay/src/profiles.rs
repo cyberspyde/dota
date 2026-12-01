@@ -8,10 +8,10 @@
 //!   alert_scale = 1.0
 //!   notes = "anything; never sent to anyone"
 //!
-//! Only `features` and `alert_scale` for the connecting player are sent, and
+//! Only the connecting player's role, features and alert scale are sent, and
 //! only to that player.
 
-use protocol::{Coaching, Feature};
+use protocol::{Coaching, CoachingRole, Feature};
 use serde::Deserialize;
 use std::path::Path;
 
@@ -30,6 +30,8 @@ struct Profile {
     features: Vec<Feature>,
     #[serde(default)]
     alert_scale: f32,
+    #[serde(default)]
+    role: Option<CoachingRole>,
     /// Host-only notes. Parsed so typos elsewhere are caught, never used.
     #[serde(default)]
     #[allow(dead_code)]
@@ -40,6 +42,9 @@ pub fn load(path: &Path) -> Result<Vec<(Vec<String>, Coaching)>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
     let file: File = toml::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))?;
     for p in &file.player {
+        if p.role == Some(CoachingRole::Neutral) {
+            return Err(format!("{}: unknown role for {:?}; omit role for the neutral preset", path.display(), p.names));
+        }
         if p.features.contains(&Feature::Unknown) {
             return Err(format!("{}: unknown feature name for {:?}", path.display(), p.names));
         }
@@ -50,7 +55,7 @@ pub fn load(path: &Path) -> Result<Vec<(Vec<String>, Coaching)>, String> {
         .map(|p| {
             (
                 p.names.iter().map(|n| n.trim().to_lowercase()).collect(),
-                Coaching { features: p.features, alert_scale: p.alert_scale },
+                Coaching { role: p.role, features: p.features, alert_scale: p.alert_scale },
             )
         })
         .collect())
@@ -101,12 +106,13 @@ mod tests {
         let good = dir.join("team.toml");
         std::fs::write(
             &good,
-            "[[player]]\nnames = [\"PlayerTwo\", \"p2\"]\nfeatures = [\"fight_focus\"]\nalert_scale = 1.3\nnotes = \"private\"\n",
+            "[[player]]\nnames = [\"PlayerTwo\", \"p2\"]\nfeatures = [\"fight_focus\"]\nalert_scale = 1.3\nrole = \"hard_support\"\nnotes = \"private\"\n",
         )
         .unwrap();
         let c = for_player(Some(&good), " P2 ");
         assert_eq!(c.features, vec![Feature::FightFocus]);
         assert_eq!(c.alert_scale, 1.3);
+        assert_eq!(c.role, Some(CoachingRole::HardSupport));
         assert!(for_player(Some(&good), "someone").features.is_empty());
 
         let bad = dir.join("bad.toml");
