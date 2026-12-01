@@ -400,6 +400,6 @@ pub fn edition(ui: &mut egui::Ui, theme: &Theme, cfg: &mut Config) {
     toggle(ui, theme, &mut cfg.experimental, "Experimental coaching cues");
     ui.horizontal_wrapped(|ui| {
         let _ = ui.button("Open offline simulator").clicked() && crate::updater::open_simulator(false);
-        let _ = ui.button("Open comeback drill").clicked() && crate::updater::open_simulator(true);
+        let _ = ui.button("Open Coach").clicked() && crate::updater::open_simulator(true);
     });
 }

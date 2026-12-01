@@ -3,6 +3,8 @@ use eframe::egui;
 use protocol::CoachingRole;
 use std::time::{Duration, Instant};
 
+pub const TITLE: &str = "CYBERSPYDE Dota 2 Coach";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Play {
     Reset, FallBack, Escort, Resupply, Push, Roshan, Hold,

@@ -98,7 +98,7 @@ impl Scenario {
             // The map panel is dark even when the overlay uses a light theme.
             ui.style_mut().visuals = egui::Visuals::dark();
             ui.horizontal(|ui| {
-                ui.heading(if self.is_comeback() { "Comeback Coach" } else { "Team Link Simulator" });
+                ui.heading(if self.is_comeback() { "Coach" } else { "Team Link Simulator" });
                 if ui.button(if self.playing { "Pause" } else { "Play" }).clicked() {
                     self.playing = !self.playing;
                     self.since = now;

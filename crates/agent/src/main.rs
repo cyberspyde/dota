@@ -79,7 +79,7 @@ fn parse_args() -> Args {
             },
             "--demo" => a.demo = true,
             "--scenario-demo" => { a.demo = true; a.offline_demo = true; a.scenario_demo = true; }
-            "--comeback-demo" => { a.demo = true; a.offline_demo = true; a.scenario_demo = true; a.comeback_demo = true; }
+            "--coach" | "--comeback-demo" => { a.demo = true; a.offline_demo = true; a.scenario_demo = true; a.comeback_demo = true; }
             "--voice-demo" => { a.demo = true; a.offline_demo = true; a.voice_demo = true; }
             "--offline-demo" => { a.demo = true; a.offline_demo = true; }
             "--headless" => a.headless = true,
@@ -102,7 +102,7 @@ fn parse_args() -> Args {
                      --check-voice  silently synthesize an offline Emma test phrase\n\
                      --setup       open the setup window again\n\
                      --scenario-demo  interactive offline whole-map scenario\n\
-                     --comeback-demo  offline comeback coach drill\n\
+                     --coach       open CYBERSPYDE Dota 2 Coach offline\n\
                      --voice-demo   start the offline help voice demo with the panel hidden\n\
                      --offline-demo  try the overlay locally without connecting to the team relay\n\
                      --demo        fake game data, to try the overlay without Dota\n\

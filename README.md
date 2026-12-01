@@ -214,7 +214,8 @@ radar**. In the offline simulator, **Mini radar preview** toggles it for that
 session. Step to **Enemy visible · BKB observed** to see the marker, then step
 to **Enemy left vision** to see it disappear.
 
-Open **Comeback drill** from Settings or run `cyberspyde-agent.exe --comeback-demo`.
+Open **CYBERSPYDE Dota 2 Coach** with **Open Coach** in Settings or run
+`cyberspyde-agent.exe --coach`.
 **Step** moves from the initial retreat to a failed plan, a carry escort,
 lotus and bounty pickups, a mid push, a reset when enemy sightings expire,
 and a checked top Roshan window.

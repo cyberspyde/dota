@@ -251,7 +251,7 @@ pub fn run(
     let w = cfg.overlay.width();
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(if comeback_demo { "Dota Team Link Simulator · Comeback Coach" } else if scenario_demo { "Dota Team Link Simulator" } else { TITLE })
+            .with_title(if comeback_demo { crate::comeback::TITLE } else if scenario_demo { "Dota Team Link Simulator" } else { TITLE })
             .with_inner_size(if scenario_demo { [1100.0, 740.0] } else { [w * cfg.overlay.scale, H * cfg.overlay.scale] })
             .with_position([cfg.overlay.x, cfg.overlay.y])
             .with_decorations(scenario_demo)
@@ -719,9 +719,10 @@ impl OverlayApp {
                         }
                     }
                     Tab::About => {
-                        forms::heading(ui, &t, "CYBERSPYDE Team Link");
+                        forms::heading(ui, &t, crate::comeback::TITLE);
                         forms::card(ui, &t, |ui| {
                             ui.label(format!("Version {}", protocol::AGENT_VERSION));
+                            forms::hint(ui, &t, "Dota 2 coaching for team decisions, matchups, and reactions. Use Open Coach to practise how to adjust a plan when a fight or objective goes wrong.");
                             if update {
                                 ui.label(RichText::new(format!("Version {latest} is out.")).color(t.accent).strong());
                                 if ui.button("Update now").clicked() {

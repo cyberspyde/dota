@@ -290,7 +290,7 @@ mod tests {
 
 pub fn open_simulator(comeback: bool) -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
-    let mode = if comeback { "--comeback-demo" } else { "--scenario-demo" };
+    let mode = if comeback { "--coach" } else { "--scenario-demo" };
     match std::process::Command::new(exe).arg(mode).spawn() {
         Ok(_) => true,
         Err(error) => {
