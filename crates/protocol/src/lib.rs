@@ -150,10 +150,22 @@ pub struct EnemyInfo {
     pub captured_ms: u64,
 }
 
+/// Matchup inputs retained only on the player who reported them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LocalDuelTools {
+    pub paused: bool,
+    pub player_id: Option<u64>,
+    pub spell_ready: Option<bool>,
+    pub item_ready: Option<bool>,
+}
+
 /// What one player's own Game State Integration reports about themself.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct PlayerState {
+    /// Presence-aware, authenticated local GSI evidence. Never sent over the relay.
+    #[serde(skip)]
+    pub local_duel_tools: Option<LocalDuelTools>,
     /// Internal hero name without `npc_dota_hero_`, empty when not in a match.
     pub hero: String,
     pub level: u32,

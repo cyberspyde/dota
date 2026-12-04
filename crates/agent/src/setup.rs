@@ -124,6 +124,7 @@ fn ease(x: f32) -> f32 {
 
 struct SetupApp {
     cfg: Config,
+    cfg_path: std::path::PathBuf,
     out: Arc<Mutex<Option<Config>>>,
     /// 0..=2 are the steps, 3 is the finish screen.
     step: usize,
@@ -242,7 +243,7 @@ impl SetupApp {
 
     fn step_key(&mut self, ui: &mut egui::Ui, t: &Theme) {
         ui.label(RichText::new("Join your team").size(26.0).strong().color(t.text));
-        forms::edition(ui, t, &mut self.cfg);
+        forms::edition(ui, t, &mut self.cfg, &self.cfg_path);
         if self.cfg.host_lan {
             forms::hint(ui, t, "Choose a key of at least 6 characters for your LAN room.");
         } else {
@@ -525,7 +526,7 @@ impl eframe::App for SetupApp {
 
 /// Shows the setup window. Returns the new settings, or None if it was closed
 /// before the last step.
-pub fn run(cfg: &Config) -> Option<Config> {
+pub fn run(cfg: &Config, path: &std::path::Path) -> Option<Config> {
     let out = Arc::new(Mutex::new(None));
     let (w, h) = (600.0, 640.0f32.min(forms::screen_height() - 60.0));
     let opts = eframe::NativeOptions {
@@ -542,6 +543,7 @@ pub fn run(cfg: &Config) -> Option<Config> {
     let start_step = std::env::var("CYBERSPYDE_SETUP_STEP").ok().and_then(|s| s.parse().ok()).unwrap_or(0usize).min(3);
     let app = SetupApp {
         cfg: cfg.clone(),
+        cfg_path: path.to_owned(),
         out: out.clone(),
         step: start_step,
         changed_at: Instant::now(),

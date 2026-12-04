@@ -3,11 +3,13 @@ import argparse
 import gzip
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import re
 import shutil
 import struct
+import subprocess
 import tarfile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,7 +17,7 @@ RUNTIME = ROOT / "scripts" / "kokoro"
 VCRUNTIME = ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll")
 
 
-def packaged_files(node: Path):
+def packaged_files(node: Path, matchup_cues: list[str]):
     yield node, "node.exe"
     yield node.with_name("LICENSE"), "licenses/Node.js.txt"
     for name in VCRUNTIME:
@@ -44,7 +46,7 @@ def packaged_files(node: Path):
         "Teammate", "Faceless Void", "Lina", "needs help.",
         *(f"needs help, {area}." for area in ("top", "mid", "bottom", "base", "enemy base")),
     }
-    for phrase in sorted(phrases):
+    for phrase in sorted(phrases.union(matchup_cues)):
         name = hashlib.sha256(f"emma-q8-1.12-v1:{phrase}".encode()).hexdigest() + ".pcm"
         file = RUNTIME / "cache" / name
         if file.is_file():
@@ -73,6 +75,16 @@ def add(archive, name, file, size):
 
 
 def package(source: Path, destination: Path, node: Path):
+    # Ask the release binary for its exact utterances so the practice and live
+    # coaches have the matching Emma audio even on their first offline run.
+    matchup_cues = json.loads(subprocess.check_output(
+        [str(source.resolve()), "--list-matchup-cues"], timeout=30, encoding="utf-8"))
+    if not isinstance(matchup_cues, list) or not matchup_cues or not all(
+        isinstance(line, str) and 0 < len(line) <= 180 for line in matchup_cues
+    ):
+        raise ValueError("Invalid matchup voice lines from the release binary")
+    subprocess.run([str(node), str(RUNTIME / "speak.mjs"), "--prepare", *matchup_cues],
+                   check=True, timeout=600)
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_suffix(".partial")
     try:
@@ -81,7 +93,7 @@ def package(source: Path, destination: Path, node: Path):
             writer = DigestWriter(out)
             with gzip.GzipFile(fileobj=writer, mode="wb", compresslevel=5, mtime=0) as compressed:
                 with tarfile.open(fileobj=compressed, mode="w|") as archive:
-                    for path, name in packaged_files(node):
+                    for path, name in packaged_files(node, matchup_cues):
                         with path.open("rb") as file:
                             add(archive, name, file, path.stat().st_size)
                     notice = (

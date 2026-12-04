@@ -132,7 +132,9 @@ async function main() {
   ]);
   const tts = new KokoroTTS(network, tokenizer);
   if (check) {
-    const audio = await tts.generate("Juggernaut needs help, bottom.", options);
+    const phrase = process.argv[process.argv.indexOf("--check") + 1] ?? "Juggernaut needs help, bottom.";
+    if (!phrase.trim() || phrase.length > 180) throw new Error("Invalid Emma check phrase");
+    const audio = await tts.generate(phrase, options);
     const samples = audio.audio;
     if (samples.length < 12000 || !samples.every(Number.isFinite) || !samples.some(x => Math.abs(x) > 0.02)) {
       throw new Error("Emma returned invalid or silent samples");
@@ -146,7 +148,7 @@ async function main() {
   async function readSegment(text) {
     try {
       const bytes = await readFile(segmentFile(text));
-      if (bytes.length === 0 || bytes.length > 480_000 || bytes.length % 4 !== 0) return null;
+      if (bytes.length === 0 || bytes.length > 1_920_000 || bytes.length % 4 !== 0) return null;
       return new Float32Array(Uint8Array.from(bytes).buffer);
     } catch (error) {
       if (error.code === "ENOENT") return null;
@@ -244,9 +246,13 @@ async function main() {
   for await (const line of cues) {
     try {
       const cue = JSON.parse(line);
-      if (Array.isArray(cue.prime)) {
+      if (cue.cancelCoach === true) {
+        latestCoach = undefined;
+        if (request?.coach) request = undefined;
+        if (activeCue?.coach && activePlayback) activePlayback.child.kill();
+      } else if (Array.isArray(cue.prime)) {
         for (const hero of cue.prime) {
-          if (typeof hero === "string" && hero.length <= 80 && !segments.has(hero) && warm.size < 32) {
+          if (typeof hero === "string" && hero.length <= 180 && !segments.has(hero) && warm.size < 64) {
             warm.add(hero);
           }
         }

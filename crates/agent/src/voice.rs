@@ -175,6 +175,10 @@ impl Kokoro {
         self.send(serde_json::json!({ "text": text, "coach": true, "queued": queued, "expires": queued + 15_000 }));
     }
 
+    pub fn cancel_coach(&self) -> bool {
+        self.send(serde_json::json!({ "cancelCoach": true }))
+    }
+
     fn send(&self, cue: serde_json::Value) -> bool {
         match self.cues.try_send(cue.to_string()) {
             Ok(()) => true,

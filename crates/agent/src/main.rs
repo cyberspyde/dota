@@ -16,6 +16,10 @@ mod comeback;
 mod config;
 mod demo;
 mod dota;
+mod duel;
+mod duel_live;
+mod duel_opening;
+mod duel_ui;
 mod forms;
 mod gsi;
 mod hotkeys;
@@ -60,13 +64,14 @@ struct Args {
     console: bool,
     check_connection: bool,
     check_voice: bool,
+    check_matchups: bool,
     no_update: bool,
     /// Started by an update: wait for the previous copy to exit.
     wait_old: bool,
 }
 
 fn parse_args() -> Args {
-    let mut a = Args { config: config::default_path(), demo: false, offline_demo: false, voice_demo: false, scenario_demo: false, comeback_demo: false, headless: false, no_install: false, setup: false, console: false, check_connection: false, check_voice: false, no_update: false, wait_old: false };
+    let mut a = Args { config: config::default_path(), demo: false, offline_demo: false, voice_demo: false, scenario_demo: false, comeback_demo: false, headless: false, no_install: false, setup: false, console: false, check_connection: false, check_voice: false, check_matchups: false, no_update: false, wait_old: false };
     let mut it = std::env::args().skip(1);
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -88,6 +93,7 @@ fn parse_args() -> Args {
             "--console" => a.console = true,
             "--check-connection" => a.check_connection = true,
             "--check-voice" => a.check_voice = true,
+            "--check-matchups" => a.check_matchups = true,
             "--version" => {
                 println!("Dota Team Link {}", env!("CARGO_PKG_VERSION"));
                 std::process::exit(0);
@@ -103,6 +109,7 @@ fn parse_args() -> Args {
                      --setup       open the setup window again\n\
                      --scenario-demo  interactive offline whole-map scenario\n\
                      --coach       open CYBERSPYDE Dota 2 Coach offline\n\
+                     --check-matchups  run the offline duel benchmark without opening a window\n\
                      --voice-demo   start the offline help voice demo with the panel hidden\n\
                      --offline-demo  try the overlay locally without connecting to the team relay\n\
                      --demo        fake game data, to try the overlay without Dota\n\
@@ -149,7 +156,12 @@ async fn gsi_post(State(ctx): State<Arc<GsiCtx>>, body: Bytes) -> StatusCode {
                 ctx.notify.poke_data();
             } else {
                 drop(last);
-                ctx.team.lock().unwrap().last_gsi = Some(std::time::Instant::now());
+                let now = std::time::Instant::now();
+                let mut team = ctx.team.lock().unwrap();
+                team.last_gsi = Some(now);
+                if let Some(me) = team.me.as_mut() {
+                    me.updated = now;
+                }
             }
             StatusCode::OK
         }
@@ -284,6 +296,14 @@ fn check_saved_connection(path: &std::path::Path) -> bool {
 
 fn main() {
     let mut launch = std::env::args().skip(1).peekable();
+    if launch.peek().is_some_and(|arg| arg == "--list-matchup-cues") {
+        let mut cues = duel::voice_lines();
+        cues.extend(duel_live::voice_lines());
+        cues.sort_unstable();
+        cues.dedup();
+        println!("{}", serde_json::to_string(&cues).expect("serialize voice lines"));
+        return;
+    }
     let legacy_service_name = std::env::current_exe().ok().is_some_and(|exe|
         exe.file_stem().is_some_and(|name| name.eq_ignore_ascii_case("cyberspyde-relay")));
     if legacy_service_name || launch.peek().is_some_and(|arg| arg == "--relay") {
@@ -292,6 +312,13 @@ fn main() {
         return;
     }
     let args = parse_args();
+    if args.check_matchups {
+        match duel::benchmark() {
+            Ok(report) => println!("{report}"),
+            Err(report) => { eprintln!("{report}"); std::process::exit(1); }
+        }
+        return;
+    }
     if args.check_voice {
         let configured = args.config.with_file_name("kokoro");
         match voice::check(&configured) {
@@ -331,7 +358,7 @@ fn main() {
     };
     // First launch (or no key yet): a setup window instead of a settings file.
     if args.setup || (!args.demo && (created || cfg.key.is_empty())) {
-        match setup::run(&cfg) {
+        match setup::run(&cfg, &args.config) {
             Some(new) => {
                 cfg = new;
                 if let Err(e) = config::save(&args.config, &cfg) {
@@ -469,7 +496,7 @@ fn main() {
         });
     }
 
-    if args.headless || !cfg.overlay.enabled {
+    if args.headless || (!cfg.overlay.enabled && !args.scenario_demo) {
         info!("running headless; Ctrl+C to quit");
         rt.block_on(async {
             let _ = tokio::signal::ctrl_c().await;

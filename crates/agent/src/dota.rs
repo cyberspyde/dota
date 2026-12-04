@@ -45,6 +45,30 @@ fn is_dota_executable(name: &[u16]) -> bool {
         .eq(b"dota2.exe".iter().copied().map(u16::from))
 }
 
+/// Limit the global opponent-sighting shortcut to the player's Dota window.
+#[cfg(windows)]
+pub fn is_foreground() -> bool {
+    use windows_sys::Win32::{
+        Foundation::CloseHandle,
+        System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
+        UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
+    };
+    let mut pid = 0;
+    let mut path = [0u16; 1024];
+    let mut length = path.len() as u32;
+    unsafe {
+        if GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) == 0 { return false; }
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() { return false; }
+        let ok = QueryFullProcessImageNameW(handle, 0, path.as_mut_ptr(), &mut length);
+        CloseHandle(handle);
+        ok != 0 && path[..length as usize].rsplit(|&c| c == b'\\' as u16).next().is_some_and(is_dota_executable)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn is_foreground() -> bool { false }
+
 /// Read the process list without opening Dota or querying its memory. Compare
 /// Windows sessions so a different logged-in user does not affect this overlay.
 #[cfg(windows)]

@@ -19,6 +19,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("careful", "Numpad4"),
     ("on_my_way", "Numpad5"),
     ("roshan", "Numpad6"),
+    ("matchup", "Numpad7"),
 ];
 
 #[cfg(test)]
@@ -48,6 +49,7 @@ mod tests {
             ("careful", d.careful.as_str()),
             ("on_my_way", d.on_my_way.as_str()),
             ("roshan", d.roshan.as_str()),
+            ("matchup", d.matchup.as_str()),
         ];
         assert_eq!(got, DEFAULTS);
     }

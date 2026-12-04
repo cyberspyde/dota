@@ -171,6 +171,7 @@ enum Action {
     Edit,
     Toggle,
     HoldBoard,
+    Matchup,
     Menu,
 }
 
@@ -202,6 +203,10 @@ pub struct OverlayApp {
     hidden: bool,
     flash: Option<(String, Instant)>,
     coach: Coach,
+    live_client: bool,
+    duel_live: crate::duel_live::LiveDuel,
+    coach_epoch: u64,
+    had_live_cue: bool,
     voice: crate::voice::VoiceTracker,
     kokoro: Option<crate::voice::Kokoro>,
     voice_startup: Option<std::sync::mpsc::Receiver<std::io::Result<crate::voice::Kokoro>>>,
@@ -267,15 +272,18 @@ pub fn run(
         "cyberspyde overlay",
         opts,
         Box::new(move |cc| {
-            crate::voice::set_enabled(voice_demo || scenario_demo || cfg.overlay.voice_enabled);
+            crate::voice::set_enabled(voice_demo || cfg.overlay.voice_enabled);
             notify.set(cc.egui_ctx.clone());
             cc.egui_ctx.set_zoom_factor(cfg.overlay.scale);
             theme::style(&cc.egui_ctx, &theme::get(&cfg.overlay.theme));
             #[allow(unused_mut)]
             let mut app = OverlayApp::new(cfg, cfg_path, team, out, net_tx, db, !scenario_demo);
+            app.live_client = _enable_tray;
             app.hidden = voice_demo || (!scenario_demo && _enable_tray);
             if scenario_demo {
-                app.scenario = Some(if comeback_demo { crate::scenario::Scenario::comeback() } else { crate::scenario::Scenario::default() });
+                app.scenario = Some(if comeback_demo {
+                    crate::scenario::Scenario::coach_with_progress(app.cfg_path.with_file_name("matchup-practice"))
+                } else { crate::scenario::Scenario::default() });
                 app.cfg.overlay.hide_visible_health = true;
                 app.role_override = Some(CoachingRole::HardSupport);
             }
@@ -309,6 +317,7 @@ impl OverlayApp {
         let applied_pos = (cfg.overlay.x, cfg.overlay.y);
         let active_host_lan = cfg.host_lan;
         let active_host_key = active_host_lan.then(|| cfg.key.clone());
+        let duel_live = crate::duel_live::LiveDuel::new(cfg_path.with_extension("matchup-reviews"));
         let mut app = OverlayApp {
             #[cfg(windows)]
             tray: None,
@@ -336,6 +345,10 @@ impl OverlayApp {
             active_host_key,
             flash: None,
             coach: Coach::default(),
+            live_client: false,
+            duel_live,
+            coach_epoch: 0,
+            had_live_cue: false,
             voice: crate::voice::VoiceTracker::default(),
             kokoro: None,
             voice_startup: None,
@@ -390,6 +403,7 @@ impl OverlayApp {
             (h.careful.as_str(), Action::Callout(CalloutKind::Careful)),
             (h.on_my_way.as_str(), Action::Callout(CalloutKind::OnMyWay)),
             (h.roshan.as_str(), Action::Callout(CalloutKind::Roshan)),
+            (h.matchup.as_str(), Action::Matchup),
             (crate::hotkeys::SETTINGS_FALLBACK, Action::Menu),
             (crate::hotkeys::BOARD_FALLBACK, Action::Toggle),
         ];
@@ -432,6 +446,12 @@ impl OverlayApp {
             }
             match action {
                 Action::HoldBoard => {}
+                Action::Matchup => {
+                    if self.live_client && crate::dota::is_foreground() {
+                        let team = self.team.lock().unwrap();
+                        self.duel_live.confirm_opponent(&self.cfg, team.me.as_ref(), Instant::now());
+                    }
+                }
                 Action::Callout(kind) => {
                     let position = {
                         let team = self.team.lock().unwrap();
@@ -623,7 +643,7 @@ impl OverlayApp {
                             if forms::you(ui, &t, &mut self.cfg, &mut self.show_key, &mut self.host_edit, &mut self.show_server) {
                                 self.net_dirty = true;
                             }
-                            forms::edition(ui, &t, &mut self.cfg);
+                            forms::edition(ui, &t, &mut self.cfg, &self.cfg_path);
                             if self.active_host_lan != self.cfg.host_lan ||
                                 self.active_host_key.as_ref().is_some_and(|key| key != &self.cfg.key) {
                                 forms::hint(ui, &t, "Save and restart Team Link to apply the hosting change.");
@@ -635,6 +655,10 @@ impl OverlayApp {
                         let assigned = self.team.lock().unwrap().coaching.role.unwrap_or_default();
                         crate::scenario::role_picker(ui, &mut self.role_override, assigned);
                         ui.checkbox(&mut self.cfg.overlay.hide_visible_health, "Hide health already visible in Dota");
+                        if self.live_client {
+                            let team = self.team.lock().unwrap();
+                            self.duel_live.ui(ui, &self.cfg, team.me.as_ref(), Instant::now());
+                        }
                         forms::heading(ui, &t, "Status");
                         forms::card(ui, &t, |ui| {
                             let relay = if self.scenario.is_some() || self.voice_demo {
@@ -722,7 +746,7 @@ impl OverlayApp {
                         forms::heading(ui, &t, crate::comeback::TITLE);
                         forms::card(ui, &t, |ui| {
                             ui.label(format!("Version {}", protocol::AGENT_VERSION));
-                            forms::hint(ui, &t, "Dota 2 coaching for team decisions, matchups, and reactions. Use Open Coach to practise how to adjust a plan when a fight or objective goes wrong.");
+                            forms::hint(ui, &t, "Open Coach to practise a 1v1 matchup, retry the same exchange, or review a team call with Emma.");
                             if update {
                                 ui.label(RichText::new(format!("Version {latest} is out.")).color(t.accent).strong());
                                 if ui.button("Update now").clicked() {
@@ -836,6 +860,9 @@ impl eframe::App for OverlayApp {
             )
         };
         let voice_enabled = crate::voice::enabled();
+        if self.live_client {
+            self.duel_live.tick(&self.cfg, me.as_ref(), now);
+        }
         if voice_enabled && !self.voice_start_attempted {
             self.voice_start_attempted = true;
             let mut directory = self.cfg_path.with_file_name("").join(&self.cfg.overlay.kokoro_dir);
@@ -873,7 +900,15 @@ impl eframe::App for OverlayApp {
         }
         let in_match = me.as_ref().and_then(|m| m.state.as_ref()).is_some_and(|s| s.in_match());
         let comeback_active = self.scenario.as_ref().is_some_and(crate::scenario::Scenario::is_comeback);
-        if let Some(kokoro) = self.kokoro.as_ref().filter(|_| voice_enabled && comeback_active) {
+        let epoch = self.scenario.as_ref().map_or(0, crate::scenario::Scenario::coach_epoch);
+        let has_live_cue = self.duel_live.cue().is_some();
+        let cancel = self.coach_epoch != epoch || (self.had_live_cue && !has_live_cue);
+        let can_speak = !cancel || self.kokoro.as_ref().is_none_or(|voice| voice.cancel_coach());
+        if can_speak {
+            self.coach_epoch = epoch;
+            self.had_live_cue = has_live_cue;
+        }
+        if let Some(kokoro) = self.kokoro.as_ref().filter(|_| can_speak && voice_enabled && comeback_active) {
             if let Some(line) = self.scenario.as_mut().and_then(crate::scenario::Scenario::coach_voice) {
                 kokoro.coach(line);
             }
@@ -922,8 +957,16 @@ impl eframe::App for OverlayApp {
                     kokoro.help(&hero, crate::voice::help_area(position, side));
                 }
                 Some(line) => kokoro.speak(line.text()),
+                None if can_speak && self.live_client && candidates.is_empty() => {
+                    if let Some(line) = self.duel_live.take_spoken() {
+                        kokoro.coach(line);
+                    }
+                }
                 None => {}
             }
+        }
+        if self.scenario.as_ref().is_some_and(crate::scenario::Scenario::is_matchup) {
+            return;
         }
         let feed_status = FeedStatus::from_observations(
             last_gsi.map(|g| now.saturating_duration_since(g)),
@@ -962,6 +1005,9 @@ impl eframe::App for OverlayApp {
             let area = area.map_or(String::new(), |area| format!(", {area}"));
             format!("{hero} needs help{area} · {tp}")
         }).or_else(|| {
+            if let Some(call) = self.duel_live.cue() {
+                return Some(call.to_owned());
+            }
             if let crate::coach::TeamMode::Fighting { x, y } = fight {
                 if !fight_visible && matches!(role, CoachingRole::Mid | CoachingRole::SoftSupport | CoachingRole::HardSupport) {
                     let state = my_state.filter(|state| state.alive)?;
@@ -1296,7 +1342,7 @@ impl eframe::App for OverlayApp {
             width: self.cfg.overlay.width() * self.cfg.overlay.scale,
             on_right: self.cfg.overlay.x > self.screen_w(ctx) / 2.0,
         };
-        self.card.show(ctx, &self.team, &t, &place, &self.cfg.relay, &self.cfg.key);
+        self.card.show(ctx, &self.team, &t, &place, &self.cfg.relay, &self.cfg.key, &self.duel_live);
     }
 }
 

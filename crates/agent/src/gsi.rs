@@ -36,8 +36,49 @@ fn item(v: &Value) -> Option<Item> {
     })
 }
 
+fn duel_tools(v: &Value, hero: &str) -> Option<protocol::LocalDuelTools> {
+    let spell = match hero {
+        "juggernaut" => "juggernaut_omni_slash",
+        "nyx_assassin" => "nyx_assassin_spiked_carapace",
+        "axe" => "axe_berserkers_call",
+        _ => return None,
+    };
+    let spell_ready = v["abilities"].as_object().and_then(|abilities| {
+        let ability = abilities.values().find(|a| a["name"].as_str() == Some(spell))?;
+        let level = ability["level"].as_u64()?;
+        if level == 0 { return Some(false); }
+        Some(ability["can_cast"].as_bool()? && ability["cooldown"].as_f64()? == 0.0)
+    });
+    let slots = &v["items"];
+    let active: Vec<_> = (0..6).filter_map(|i| slots.get(format!("slot{i}"))).collect();
+    let tracked = active.iter().find(|item| match (hero, item["name"].as_str()) {
+        ("axe", Some("item_blink" | "item_overwhelming_blink" | "item_arcane_blink" | "item_swift_blink"))
+        | ("juggernaut", Some("item_phase_boots"))
+        | ("nyx_assassin", Some("item_magic_wand")) => true,
+        _ => false,
+    });
+    // Zero cooldown alone cannot establish usability. In particular a muted
+    // player can own a Blink with zero displayed cooldown.
+    let item_ready = match tracked {
+        Some(item) => match item["cooldown"].as_f64() {
+            _ if v["hero"]["muted"].as_bool() == Some(true) || item["can_cast"].as_bool() == Some(false) => Some(false),
+            Some(cd) if cd > 0.0 => Some(false),
+            Some(0.0) => item["can_cast"].as_bool(),
+            _ => None,
+        },
+        None if active.len() == 6 && active.iter().all(|item| item["name"].is_string()) => Some(false),
+        _ => None,
+    };
+    Some(protocol::LocalDuelTools {
+        paused: v["map"]["paused"].as_bool().unwrap_or(false),
+        player_id: v["player"]["steamid"].as_str().and_then(|s| s.parse().ok())
+            .or_else(|| v["player"]["steamid"].as_u64()).filter(|id| *id != 0),
+        spell_ready, item_ready,
+    })
+}
+
 pub fn parse(v: &Value, token: &str) -> Parsed {
-    if v["auth"]["token"].as_str() != Some(token) {
+    if token.trim().is_empty() || v["auth"]["token"].as_str() != Some(token) {
         return Parsed::Unauthorized;
     }
     let player = &v["player"];
@@ -139,6 +180,7 @@ pub fn parse(v: &Value, token: &str) -> Parsed {
         list.sort_by_key(|(i, _)| *i);
         st.abilities = list.into_iter().map(|(_, a)| a).collect();
     }
+    st.local_duel_tools = duel_tools(v, &st.hero);
     Parsed::State(st)
 }
 

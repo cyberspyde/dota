@@ -256,6 +256,7 @@ pub fn hotkeys(ui: &mut egui::Ui, t: &Theme, h: &mut HotkeyConfig) -> bool {
         ("Callout: careful", &mut h.careful),
         ("Callout: on my way", &mut h.on_my_way),
         ("Callout: Roshan", &mut h.roshan),
+        ("Matchup opponent in sight", &mut h.matchup),
     ];
     let mut controls = |ui: &mut egui::Ui, label: &str, spec: &mut String| {
         ui.horizontal(|ui| {
@@ -389,7 +390,7 @@ pub fn screen_height() -> f32 {
     1080.0
 }
 
-pub fn edition(ui: &mut egui::Ui, theme: &Theme, cfg: &mut Config) {
+pub fn edition(ui: &mut egui::Ui, theme: &Theme, cfg: &mut Config, path: &std::path::Path) {
     ui.horizontal(|ui| {
         ui.selectable_value(&mut cfg.host_lan, false, "Join a team");
         ui.selectable_value(&mut cfg.host_lan, true, "Host on LAN");
@@ -399,7 +400,7 @@ pub fn edition(ui: &mut egui::Ui, theme: &Theme, cfg: &mut Config) {
     }
     toggle(ui, theme, &mut cfg.experimental, "Experimental coaching cues");
     ui.horizontal_wrapped(|ui| {
-        let _ = ui.button("Open offline simulator").clicked() && crate::updater::open_simulator(false);
-        let _ = ui.button("Open Coach").clicked() && crate::updater::open_simulator(true);
+        let _ = ui.button("Open offline simulator").clicked() && crate::updater::open_simulator(false, path);
+        let _ = ui.button("Open Coach").clicked() && crate::updater::open_simulator(true, path);
     });
 }

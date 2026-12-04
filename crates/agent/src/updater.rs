@@ -288,10 +288,10 @@ mod tests {
     }
 }
 
-pub fn open_simulator(comeback: bool) -> bool {
+pub fn open_simulator(comeback: bool, config: &Path) -> bool {
     let Ok(exe) = std::env::current_exe() else { return false };
     let mode = if comeback { "--coach" } else { "--scenario-demo" };
-    match std::process::Command::new(exe).arg(mode).spawn() {
+    match std::process::Command::new(exe).args([mode, "--config"]).arg(config).spawn() {
         Ok(_) => true,
         Err(error) => {
             tracing::warn!("could not open the simulator: {error}");

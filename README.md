@@ -216,6 +216,28 @@ to **Enemy left vision** to see it disappear.
 
 Open **CYBERSPYDE Dota 2 Coach** with **Open Coach** in Settings or run
 `cyberspyde-agent.exe --coach`.
+Choose **Practice a matchup** for an offline duel on the simulator map. The
+first lesson is Juggernaut versus Lina. Compare Omnislash on an isolated
+target and beside a creep wave. Switch to Nyx against Lina to practise
+Carapace timing, or Axe against Sniper to practise Blink and Call range.
+Emma guides the opening round. In the next one, choose **Fight**, **Take a
+short trade**, or **Back** before hearing her. Step through the exchange,
+retry the decision, or revisit a missed lesson from a different position.
+Practice progress stays on your PC.
+
+During a match, **Num 7** reports that you can see the opponent in your
+hero's supported matchup. Change the binding under **Settings → Hotkeys**.
+**Settings → General → Live matchup** accepts more specific observations.
+The coach combines them with your own GSI state. A sighting expires after
+three seconds or when you mark the opponent out of sight. A brief matchup
+lesson appears on your private post-game card when a call was made.
+
+Run `cyberspyde-agent.exe --check-matchups` for a silent offline evaluation
+of the bundled model. The practice engine approximates short exchanges and
+reports its results on held-out simulations. These scores describe the three
+supported lessons. Real matches can include more heroes, items, and spells.
+
+In the team practice scene,
 **Step** moves from the initial retreat to a failed plan, a carry escort,
 lotus and bounty pickups, a mid push, a reset when enemy sightings expire,
 and a checked top Roshan window.

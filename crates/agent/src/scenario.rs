@@ -1,8 +1,8 @@
-use std::{collections::HashSet, time::{Duration, Instant}};
+use std::{collections::HashSet, path::PathBuf, time::{Duration, Instant}};
 use eframe::egui::{self, Color32, Rect, Sense, Stroke, Vec2};
 use protocol::{CalloutKind, CoachingRole, EnemyWard, PlayerState, ServerMsg, hero_display};
 
-use crate::{comeback::{Drill, FRAMES}, demo, map, team::{Mate, Team}};
+use crate::{comeback::{Drill, FRAMES}, demo, duel_ui::Practice, map, team::{Mate, Team}};
 
 pub const ROLES: &[(CoachingRole, &str)] = &[
     (CoachingRole::Neutral, "Neutral"), (CoachingRole::Carry, "Carry"),
@@ -26,6 +26,10 @@ pub struct Scenario {
     playing: bool,
     radar_preview: bool,
     drill: Option<Drill>,
+    practice: Option<Practice>,
+    practice_dir: Option<PathBuf>,
+    practicing: bool,
+    course_epoch: u64,
     entered: bool,
     center: (f32, f32),
     last_frame: Option<Instant>,
@@ -35,7 +39,8 @@ pub struct Scenario {
 impl Default for Scenario {
     fn default() -> Self {
         Self {
-            stage: 0, since: Instant::now(), playing: false, radar_preview: false, drill: None, entered: true, center: CARRY,
+            stage: 0, since: Instant::now(), playing: false, radar_preview: false, drill: None,
+            practice: None, practice_dir: None, practicing: false, course_epoch: 0, entered: true, center: CARRY,
             last_frame: None,
             actors: vec![
                 (1001, demo::hero("juggernaut", 13, CARRY.0, CARRY.1, &["phase_boots", "bfury"])),
@@ -52,16 +57,33 @@ impl Scenario {
         Self { drill: Some(Drill::default()), ..Self::default() }
     }
 
+    pub fn coach_with_progress(directory: PathBuf) -> Self {
+        Self { practice_dir: Some(directory), ..Self::comeback() }
+    }
+
+    pub fn is_matchup(&self) -> bool {
+        self.practicing
+    }
+
+    pub fn coach_epoch(&self) -> u64 {
+        self.course_epoch.wrapping_add(self.practice.as_ref().map_or(0, Practice::epoch))
+    }
+
     pub fn is_comeback(&self) -> bool {
         self.drill.is_some()
     }
 
     pub fn coach_voice(&mut self) -> Option<&'static str> {
+        if self.practicing {
+            return self.practice.as_mut()?.take_voice();
+        }
         self.drill.as_mut()?.speak_due(self.stage, self.since)
     }
 
     pub fn coach_voice_lines(&self) -> Vec<String> {
-        self.drill.as_ref().map_or_else(Vec::new, Drill::voice_lines)
+        let mut lines = self.drill.as_ref().map_or_else(Vec::new, Drill::voice_lines);
+        if self.is_comeback() { lines.extend(crate::duel::voice_lines()); }
+        lines
     }
 
     fn stage_count(&self) -> usize {
@@ -69,6 +91,7 @@ impl Scenario {
     }
 
     fn go(&mut self, stage: usize, now: Instant) {
+        self.course_epoch = self.course_epoch.wrapping_add(1);
         self.stage = stage;
         self.since = now;
         self.entered = true;
@@ -82,6 +105,16 @@ impl Scenario {
 
     pub fn ui(&mut self, ctx: &egui::Context, terrain: egui::TextureId, role: &mut Option<CoachingRole>, compact: &mut String) {
         let now = Instant::now();
+        if self.practicing {
+            let practice = self.practice.as_mut().expect("active matchup");
+            if practice.ui(ctx, terrain, now, role) {
+                self.practicing = false;
+                self.course_epoch = self.course_epoch.wrapping_add(1);
+                self.since = now;
+                self.entered = true;
+            }
+            return;
+        }
         if self.is_comeback() && ctx.input(|input| input.key_pressed(egui::Key::ArrowRight)) {
             self.playing = false;
             self.go((self.stage + 1) % self.stage_count(), now);
@@ -99,6 +132,13 @@ impl Scenario {
             ui.style_mut().visuals = egui::Visuals::dark();
             ui.horizontal(|ui| {
                 ui.heading(if self.is_comeback() { "Coach" } else { "Team Link Simulator" });
+                if self.is_comeback() && ui.button("Practice a matchup").clicked() {
+                    self.practice.get_or_insert_with(|| Practice::new(self.practice_dir.clone()));
+                    self.practicing = true;
+                    self.playing = false;
+                    self.course_epoch = self.course_epoch.wrapping_add(1);
+                    ctx.request_repaint();
+                }
                 if ui.button(if self.playing { "Pause" } else { "Play" }).clicked() {
                     self.playing = !self.playing;
                     self.since = now;
@@ -208,6 +248,7 @@ impl Scenario {
     }
 
     pub fn tick(&mut self, team: &mut Team, now: Instant) -> Option<HashSet<u32>> {
+        if self.practicing { return None; }
         if self.last_frame.is_some_and(|last| now.duration_since(last) < Duration::from_millis(185)) && !self.entered {
             return None;
         }

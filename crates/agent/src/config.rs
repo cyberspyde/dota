@@ -94,6 +94,8 @@ pub struct HotkeyConfig {
     /// Opens the settings menu.
     pub menu: String,
     pub hold_board: String,
+    /// Report the supported opponent in sight for a private matchup call.
+    pub matchup: String,
 }
 
 impl Default for Config {
@@ -156,6 +158,7 @@ impl Default for HotkeyConfig {
             toggle: "NumpadDecimal".into(),
             menu: "NumpadMultiply".into(),
             hold_board: "NumpadAdd".into(),
+            matchup: "Numpad7".into(),
         }
     }
 }

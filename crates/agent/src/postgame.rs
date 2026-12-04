@@ -40,6 +40,8 @@ pub struct CardView {
     dismissed: HashSet<String>,
     visible: bool,
     shown_at: Option<Instant>,
+    matchup_lesson: Option<String>,
+    matchup_scope: Option<(String, String)>,
 }
 
 pub struct Place {
@@ -73,12 +75,16 @@ impl CardView {
     }
 
     /// Draws the card window when there is one to show.
-    pub fn show(&mut self, ctx: &egui::Context, team: &SharedTeam, t: &Theme, place: &Place, relay: &str, key: &str) {
+    pub fn show(&mut self, ctx: &egui::Context, team: &SharedTeam, t: &Theme, place: &Place, relay: &str, key: &str, duel: &crate::duel_live::LiveDuel) {
         self.poll(team);
         if !self.visible || Self::in_game(team) {
             return;
         }
         let Some(card) = self.card.clone() else { return };
+        if !self.matchup_scope.as_ref().is_some_and(|(profile, id)| profile == duel.profile_id() && id == &card.match_id) {
+            self.matchup_lesson = duel.lesson(&card.match_id);
+            self.matchup_scope = Some((duel.profile_id().to_owned(), card.match_id.clone()));
+        }
         let shown_at = *self.shown_at.get_or_insert_with(Instant::now);
         let since = shown_at.elapsed().as_secs_f32();
         let k = ease(since / ENTER);
@@ -127,6 +133,11 @@ impl CardView {
                 });
                 ui.label(RichText::new(&card.team_line).size(12.5).color(t.muted));
                 ui.add_space(8.0);
+                if let Some(line) = &self.matchup_lesson {
+                    forms::heading(ui, t, "Your matchup");
+                    ui.label(RichText::new(line).size(13.5).color(t.text));
+                    ui.add_space(4.0);
+                }
 
                 forms::heading(ui, t, "Your game");
                 for (i, (tone, text)) in card.facts.iter().enumerate() {
